@@ -968,7 +968,10 @@
         let isSyncingSupabase = false;
 
         async function loadFromSupabase() {
-            if (!supabaseClient) return;
+            if (!supabaseClient) {
+                showToast('SDK Supabase gagal dimuat dari CDN.', 'danger');
+                return;
+            }
             try {
                 const { data, error } = await supabaseClient
                     .from('satria_store')
@@ -978,6 +981,7 @@
 
                 if (error) {
                     console.warn('Supabase load error:', error.message);
+                    showToast(`Gagal koneksi Supabase: ${error.message}`, 'danger');
                     return;
                 }
 
@@ -996,13 +1000,18 @@
                         switchTab(currentModule || 'dashboard');
                     }
                     showToast('Data tersinkron dengan Supabase Cloud', 'success');
+                } else {
+                    // Tabel ada tapi baris main_db masih kosong -> unggah data awal
+                    showToast('Tabel Supabase kosong. Mengunggah data awal...', 'info');
+                    await saveToSupabase(true);
                 }
             } catch (e) {
                 console.warn('Gagal memuat data dari Supabase:', e);
+                showToast(`Error koneksi Supabase: ${e.message || e}`, 'danger');
             }
         }
 
-        async function saveToSupabase() {
+        async function saveToSupabase(showNotif = false) {
             if (!supabaseClient || isSyncingSupabase) return;
             isSyncingSupabase = true;
             try {
@@ -1022,9 +1031,13 @@
 
                 if (error) {
                     console.warn('Supabase save error:', error.message);
+                    showToast(`Gagal simpan ke Supabase: ${error.message}`, 'danger');
+                } else if (showNotif) {
+                    showToast('Data berhasil tersimpan ke Supabase Cloud!', 'success');
                 }
             } catch (e) {
                 console.warn('Gagal menyimpan data ke Supabase:', e);
+                showToast(`Error simpan Supabase: ${e.message || e}`, 'danger');
             } finally {
                 isSyncingSupabase = false;
             }
