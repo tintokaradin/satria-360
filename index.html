@@ -966,114 +966,188 @@
             ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
             : null;
         let isSyncingSupabase = false;
+        let lastSupabaseUpdatedAt = null;
+        let supabaseRealtimeChannel = null;
+        let supabasePollTimer = null;
 
-        async function loadFromSupabase() {
-            if (!supabaseClient) {
-                showToast('SDK Supabase gagal dimuat dari CDN.', 'danger');
-                return;
+        function applySupabasePayload(payload, updatedAt = null, showNotif = false) {
+            if (!payload) return;
+            if (updatedAt && updatedAt === lastSupabaseUpdatedAt) return;
+            if (updatedAt) lastSupabaseUpdatedAt = updatedAt;
+
+            if (payload.appData) {
+                appData = normalizeData(payload.appData);
+                localStorage.setItem('satria360_data_v1', JSON.stringify(appData));
             }
+            if (Array.isArray(payload.users) && payload.users.length > 0) {
+                USERS = payload.users;
+                localStorage.setItem('satria360_users_list', JSON.stringify(USERS));
+            }
+            if (currentUser) {
+                updateSidebarCapaBadge();
+                updateNotifications();
+                switchTab(currentModule || 'dashboard');
+            }
+            if (showNotif) {
+                showToast('Data diperbarui otomatis (Realtime)', 'info');
+            }
+        }
+
+        function startSupabasePolling(intervalMs = 5000) {
+            if (!supabaseClient || supabasePollTimer) return;
+            supabasePollTimer = setInterval(async () => {
+                if (isSyncingSupabase || document.hidden) return;
+                try {
+                    const { data, error } = await supabaseClient
+                        .from('satria_store')
+                        .select('updated_at, payload')
+                        .eq('id', 'main_db')
+                        .maybeSingle();
+                    if (!error && data && data.payload && data.updated_at !== lastSupabaseUpdatedAt) {
+                        applySupabasePayload(data.payload, data.updated_at, true);
+                    }
+                } catch (e) {
+                    // Abaikan error jaringan sesaat saat polling
+                }
+            }, intervalMs);
+        }
+
+        async function syncLatestFromSupabase() {
+            if (!supabaseClient || isSyncingSupabase) return;
             try {
                 const { data, error } = await supabaseClient
                     .from('satria_store')
-                    .select('id, payload')
+                    .select('updated_at, payload')
                     .eq('id', 'main_db')
                     .maybeSingle();
-
-                if (error) {
-                    console.warn('Supabase load error:', error.message);
-                    showToast(`Gagal koneksi Supabase: ${error.message}`, 'danger');
-                    return;
-                }
-
-                if (data && data.payload) {
-                    if (data.payload.appData) {
-                        appData = normalizeData(data.payload.appData);
-                        localStorage.setItem('satria360_data_v1', JSON.stringify(appData));
-                    }
-                    if (Array.isArray(data.payload.users) && data.payload.users.length > 0) {
-                        USERS = data.payload.users;
-                        localStorage.setItem('satria360_users_list', JSON.stringify(USERS));
-                    }
-                    if (currentUser) {
-                        updateSidebarCapaBadge();
-                        updateNotifications();
-                        switchTab(currentModule || 'dashboard');
-                    }
-                    showToast('Data tersinkron dengan Supabase Cloud', 'success');
-                } else {
-                    // Tabel ada tapi baris main_db masih kosong -> unggah data awal
-                    showToast('Tabel Supabase kosong. Mengunggah data awal...', 'info');
-                    await saveToSupabase(true);
+                if (!error && data && data.payload && data.updated_at !== lastSupabaseUpdatedAt) {
+                    applySupabasePayload(data.payload, data.updated_at, true);
                 }
             } catch (e) {
-                console.warn('Gagal memuat data dari Supabase:', e);
-                showToast(`Error koneksi Supabase: ${e.message || e}`, 'danger');
+                // Abaikan error jaringan sesaat saat HP baru bangun
             }
         }
 
-        async function saveToSupabase(showNotif = false) {
-            if (!supabaseClient || isSyncingSupabase) return;
-            isSyncingSupabase = true;
-            try {
-                const payload = {
-                    version: 2,
-                    updatedAt: new Date().toISOString(),
-                    appData,
-                    users: USERS
-                };
-                const { error } = await supabaseClient
-                    .from('satria_store')
-                    .upsert({
-                        id: 'main_db',
-                        payload,
-                        updated_at: new Date().toISOString()
-                    }, { onConflict: 'id' });
-
-                if (error) {
-                    console.warn('Supabase save error:', error.message);
-                    showToast(`Gagal simpan ke Supabase: ${error.message}`, 'danger');
-                } else if (showNotif) {
-                    showToast('Data berhasil tersimpan ke Supabase Cloud!', 'success');
+        function setupMobileAutoSync() {
+            // Sinkron otomatis saat tab HP dibuka kembali / layar HP menyala
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) {
+                    syncLatestFromSupabase();
+                    subscribeToSupabaseRealtime();
                 }
-            } catch (e) {
-                console.warn('Gagal menyimpan data ke Supabase:', e);
-                showToast(`Error simpan Supabase: ${e.message || e}`, 'danger');
-            } finally {
-                isSyncingSupabase = false;
-            }
+            });
+            window.addEventListener('focus', () => {
+                syncLatestFromSupabase();
+            });
+            window.addEventListener('pageshow', () => {
+                syncLatestFromSupabase();
+            });
+            // Jika koneksi internet HP sempat terputus lalu nyambung lagi
+            window.addEventListener('online', () => {
+                syncLatestFromSupabase();
+                subscribeToSupabaseRealtime();
+            });
         }
 
-        // ==================== 1. USERS & AUTH ====================
-        let USERS = [
+        // ==================== 1. CORE STATE, DEFAULTS & HELPERS ====================
+        const UNITS_LIST = ['PKS MI - Pulo Jantan', 'Kebun MI - Aek Kuo', 'Kebun BM', 'Kebun HS'];
+        const DEFAULT_UNIT = 'PKS MI - Pulo Jantan';
+
+        const DEFAULT_USERS = [
             { id: 1, nik: '1711209', name: 'Tinto Karadin', role: 'Admin', initials: 'TK' },
             { id: 2, nik: '2208552', name: 'Dwi Azrul Disyamto', role: 'User', initials: 'DA' },
             { id: 3, nik: '1212009', name: 'Martin Johansen', role: 'Viewer', initials: 'MJ' }
         ];
 
+        const DEFAULT_LAPORAN_MASTER = {
+            judul: [
+                { id: 1, judul: 'Laporan Triwulan P2K3', kategori: 'K3', instansi: 'Disnakertrans Sumut', frekuensi: 'Triwulan / Bulanan' },
+                { id: 2, judul: 'Laporan RKL-RPL Semesteran', kategori: 'Lingkungan', instansi: 'DLH Kabupaten / Provinsi', frekuensi: 'Semesteran' },
+                { id: 3, judul: 'Laporan Neraca Limbah B3 (SIMPEL)', kategori: 'Lingkungan', instansi: 'KLHK (SIMPEL)', frekuensi: 'Triwulan / Bulanan' }
+            ],
+            frekuensi: ['Bulanan', 'Triwulan / Bulanan', 'Semesteran', 'Tahunan / Bulanan'],
+            instansi: ['Disnakertrans Sumut', 'DLH Kabupaten / Provinsi', 'KLHK (SIMPEL)', 'Kemnaker RI']
+        };
+
+        const DEFAULT_DATA = {
+            k3: [
+                { id: 1, unit: 'PKS MI - Pulo Jantan', tanggal: '2026-11-02', kategori: 'Near Miss', temuan: 'Tumpahan cangkang sawit di jalur akses loading ramp', pic: 'Hendra Wijaya', status: 'Proses' },
+                { id: 2, unit: 'Kebun MI - Aek Kuo', tanggal: '2026-11-05', kategori: 'Safety Talk & P2K3', temuan: 'Sosialisasi APD panen pokok tinggi di Afdeling II', pic: 'Tinto Karadin', status: 'Selesai' }
+            ],
+            kesehatan: [
+                { id: 1, unit: 'PKS MI - Pulo Jantan', tanggal: '2026-10-15', nama: 'Budi Santoso', nikPekerja: '198812', bagian: 'Stasiun Boiler', jenisMCU: 'MCU Berkala', cekHati: 'Ya', sgot: 28, sgpt: 30, cekChe: 'Tidak', che: '', cekSpiro: 'Ya', spirometri: 'Normal', cekAudio: 'Ya', audiometri: 'Normal', kesimpulan: 'Fit to Work' }
+            ],
+            lingkungan_air_pakai: [
+                { id: 1, unit: 'PKS MI - Pulo Jantan', bulan: 'Jan', y2024: 1200, y2025: 1180, y2026: 1150, sumber: 'Sungai Aek Kuo' },
+                { id: 2, unit: 'PKS MI - Pulo Jantan', bulan: 'Feb', y2024: 1150, y2025: 1120, y2026: 1100, sumber: 'Sungai Aek Kuo' }
+            ],
+            lingkungan_kualitas_air: [
+                { id: 1, unit: 'PKS MI - Pulo Jantan', tanggal: '2026-11-01', lokasi: 'Outlet Sungai Upstream', ph: 7.1, bod: 12, cod: 38, tss: 24, status: 'Memenuhi Baku Mutu' }
+            ],
+            lingkungan_udara: [
+                { id: 1, unit: 'PKS MI - Pulo Jantan', tanggal: '2026-10-20', sumber: 'Cerobong Boiler No. 1', partikulat: 140, so2: 85, no2: 110, status: 'Memenuhi Baku Mutu' }
+            ],
+            lingkungan_lb3: [
+                { id: 1, unit: 'PKS MI - Pulo Jantan', tanggal: '2026-11-03', jenis: 'Oli Bekas (B105d)', masuk: 120, keluar: 80, sisa: 40, tujuan: 'PT PPLI' }
+            ],
+            lingkungan_gambut: [
+                { id: 1, unit: 'Kebun MI - Aek Kuo', tanggal: '2026-11-04', blok: 'Blok C-14', tmat: -32, curahHujan: 18, status: 'Aman (> -40 cm)' }
+            ],
+            lingkungan_ipal: [
+                { id: 1, unit: 'PKS MI - Pulo Jantan', tanggal: '2026-11-04', titik: 'Kolam Final (LA)', ph: 7.4, bod: 65, cod: 180, debit: 240, status: 'Normal' }
+            ],
+            kebakaran: [
+                { id: 1, unit: 'Kebun MI - Aek Kuo', tanggal: '2026-11-02', lokasi: 'Blok B-08', lat: 2.215, lng: 99.88, tingkat: 'Medium (65%)', tindakan: 'Tim patroli melakukan pengecekan, tidak ditemukan api aktif.', status: 'Terkendali' }
+            ],
+            perizinan: [
+                { id: 1, unit: 'PKS MI - Pulo Jantan', kategori: 'Perizinan Lingkungan', nama: 'Persetujuan Teknis Air Limbah', instansi: 'KLHK / DLH', nomor: 'SK.412/DLH/2025', terbit: '2025-01-10', berlaku: '2027-01-10' }
+            ],
+            pelatihan: [
+                { id: 1, unit: 'PKS MI - Pulo Jantan', nama: 'Ahli K3 Umum', peserta: 'Dwi Azrul Disyamto', penyelenggara: 'PJK3 Mandiri', tanggal: '2024-06-12', berlaku: '2027-06-12' }
+            ],
+            sertifikasi: [
+                { id: 1, unit: 'PKS MI - Pulo Jantan', standar: 'ISPO (Indonesian Sustainable Palm Oil)', lembaga: 'PT Mutuagung Lestari', nomor: 'ISPO-2024-088', berlaku: '2029-05-20', status: 'Aktif' }
+            ],
+            agenda: [
+                { id: 1, unit: 'PKS MI - Pulo Jantan', tanggal: '2026-12-30', kegiatan: 'Rapat Tinjauan Manajemen K3L', lokasi: 'Ruang Rapat PKS', pic: 'Tinto Karadin', status: 'Terjadwal' }
+            ],
+            anggaran: [
+                { id: 1, unit: 'PKS MI - Pulo Jantan', program: 'Inspeksi & Kalibrasi K3', anggaran: 85000000, realisasi: 62000000, keterangan: 'Berjalan sesuai jadwal' },
+                { id: 2, unit: 'Kebun MI - Aek Kuo', program: 'Pengelolaan Lingkungan & Karhutla', anggaran: 120000000, realisasi: 78000000, keterangan: 'Pengadaan APD & pompa' }
+            ],
+            capa: [
+                { id: 1, unit: 'PKS MI - Pulo Jantan', sumber: 'Audit Internal K3', temuan: 'Rambu jalur pejalan kaki memudar di depan gudang', tindakan: 'Pengecatan ulang marka jalan', pic: 'Hendra Wijaya', target: '2027-01-15', status: 'Open' }
+            ],
+            laporan: [
+                { id: 1, unit: 'PKS MI - Pulo Jantan', kategori: 'Lingkungan', judul: 'Laporan Neraca Limbah B3 (SIMPEL)', instansi: 'KLHK (SIMPEL)', frekuensi: 'Triwulan / Bulanan', periode: 'TW IV 2026', tglKirim: '2026-12-20', tandaTerima: 'SIMPEL-2026-991', status: 'Terkirim' }
+            ],
+            laporan_master: DEFAULT_LAPORAN_MASTER
+        };
+
+        let USERS = JSON.parse(JSON.stringify(DEFAULT_USERS));
+        let appData = JSON.parse(JSON.stringify(DEFAULT_DATA));
         let currentUser = null;
         let currentModule = 'dashboard';
         let selectedUnit = 'ALL';
-        const UNITS_LIST = ['PKS MI - Pulo Jantan', 'Kebun MI - Aek Kuo', 'Kebun BM', 'Kebun HS'];
-        const DEFAULT_UNIT = 'PKS MI - Pulo Jantan';
-        let activeSubTab = {};
-        let editingItemId = null;
-        let activeDatasetKey = null;
+        let activeSubTab = { lingkungan: 'air_pakai', perizinan: 'ALL', laporan: 'ALL' };
         let chartInstances = {};
         let hotspotMap = null;
+        let tableSortState = {};
+        let editingItemId = null;
+        let activeDatasetKey = null;
         let confirmCallback = null;
         let healthFilterSemester = 'ALL';
-        let healthFilterYear = '2026';
-        const _todayInit = new Date();
-        let agendaCalYear = _todayInit.getFullYear();
-        let agendaCalMonth = _todayInit.getMonth(); // 0-indexed sesuai bulan saat ini
+        let healthFilterYear = 'ALL';
+        let agendaCalYear = new Date().getFullYear();
+        let agendaCalMonth = new Date().getMonth();
         let agendaSelectedDate = '';
         let agendaSelectedDates = [];
         let agendaFilterStart = '';
         let agendaFilterEnd = '';
         let agendaFilterPopoverOpen = false;
-        let tableSortState = {}; // Menyimpan state sort per dataset: { datasetKey: { key: '...', dir: 'asc'|'desc' } }
+        let laporanMasterTab = 'judul';
 
-        // Local File Auto-Save State (File System Access API)
+        // Local file auto-save state
         let localFileHandle = null;
         let localFileName = '';
         let isLocalAutoSaveEnabled = false;
@@ -1082,214 +1156,47 @@
         let isWritingLocalFile = false;
         let pendingLocalFileWrite = false;
 
-        // ==================== 2. DEFAULT DATA ====================
-        const DEFAULT_LAPORAN_MASTER = {
-            judul: [
-                { id: 1, judul: 'Program K3 & Realisasi (FRM-EHS-010)', kategori: 'K3', instansi: 'Internal EHS / P2K3', frekuensi: 'Bulanan' },
-                { id: 2, judul: 'Rapat & Laporan Triwulan P2K3', kategori: 'K3', instansi: 'Disnakertrans Provinsi', frekuensi: 'Triwulan / Bulanan' },
-                { id: 3, judul: 'FR/SR, Rekap Kecelakaan & Investigasi', kategori: 'K3', instansi: 'EHS Regional & Disnaker', frekuensi: 'Bulanan' },
-                { id: 4, judul: 'Inspeksi K3 Gabungan (APD, APAR, Hydrant, P3K & Kontraktor)', kategori: 'K3', instansi: 'Internal EHS', frekuensi: 'Bulanan' },
-                { id: 5, judul: 'Inspeksi Peralatan Pabrik (PAA, Bejana Tekan, Boiler & Petir)', kategori: 'K3', instansi: 'Internal EHS / Disnaker', frekuensi: 'Bulanan' },
-                { id: 6, judul: 'Laporan Karhutla (FDRS, Drone Thermal & Sarpras Damkar)', kategori: 'K3', instansi: 'Internal EHS / KLHK', frekuensi: 'Bulanan' },
-                { id: 7, judul: 'Rekapitulasi MCU Karyawan & Uji Riksa Peralatan', kategori: 'K3', instansi: 'Disnakertrans Provinsi', frekuensi: 'Semesteran' },
-                { id: 8, judul: 'HIRADC / IBPR & Tindak Lanjut Temuan SMK3', kategori: 'K3', instansi: 'Internal EHS', frekuensi: 'Bulanan' },
-                { id: 9, judul: 'Kelengkapan Perizinan & Laporan RKL-RPL', kategori: 'Lingkungan', instansi: 'DLH Kab. & Provinsi', frekuensi: 'Semesteran' },
-                { id: 10, judul: 'Inventarisasi & Mitigasi Emisi GRK', kategori: 'Lingkungan', instansi: 'Internal EHS / KLHK', frekuensi: 'Tahunan / Bulanan' },
-                { id: 11, judul: 'Pengelolaan Flora, Fauna & Kawasan Konservasi (incl. Drone)', kategori: 'Lingkungan', instansi: 'DLH / BKSDA', frekuensi: 'Semesteran' },
-                { id: 12, judul: 'Identifikasi Pemanfaatan & Neraca Limbah B3', kategori: 'Lingkungan', instansi: 'KLHK (SIRAJA)', frekuensi: 'Bulanan' },
-                { id: 13, judul: 'SIMPEL LHU Air (Permukaan, Air Bersih & Air Tanah)', kategori: 'Lingkungan', instansi: 'KLHK (SIMPEL)', frekuensi: 'Semesteran' },
-                { id: 14, judul: 'SIMPEL LHU Udara, Emisi (Boiler/Genset), Getaran & Bising', kategori: 'Lingkungan', instansi: 'KLHK (SIMPEL)', frekuensi: 'Semesteran' },
-                { id: 15, judul: 'SIMPEL LHU Limbah Cair (IPAL), Domestik (IPLD) & Sparing', kategori: 'Lingkungan', instansi: 'KLHK (SIMPEL)', frekuensi: 'Bulanan' }
-            ],
-            frekuensi: ['Bulanan', 'Triwulan / Bulanan', 'Semesteran', 'Tahunan / Bulanan'],
-            instansi: [
-                'Internal EHS',
-                'Internal EHS / P2K3',
-                'Internal EHS / Disnaker',
-                'Internal EHS / KLHK',
-                'EHS Regional & Disnaker',
-                'Disnakertrans Provinsi',
-                'DLH Kab. & Provinsi',
-                'DLH / BKSDA',
-                'KLHK (SIRAJA)',
-                'KLHK (SIMPEL)'
-            ]
-        };
-        let laporanMasterTab = 'judul';
-
-        const DEFAULT_DATA = {
-            k3: [
-                { id: 1, unit: 'PKS MI - Pulo Jantan', tanggal: '2026-10-05', kategori: 'Inspeksi APAR & Hydrant', temuan: 'Seluruh 42 unit APAR dan 6 titik hydrant dalam kondisi tekanan normal & segel utuh', pic: 'Dwi Azrul Disyamto', status: 'Selesai' },
-                { id: 2, unit: 'Kebun MI - Aek Kuo', tanggal: '2026-10-14', kategori: 'Safety Talk & P2K3', temuan: 'Briefing keselamatan kerja panen & penggunaan APD lengkap bagi 65 pemanen', pic: 'Tinto Karadin', status: 'Selesai' },
-                { id: 3, unit: 'PKS MI - Pulo Jantan', tanggal: '2026-11-02', kategori: 'Near Miss', temuan: 'Tumpahan cangkang sawit di jalur akses loading ramp, segera dibersihkan tim mekanik', pic: 'Hendra Wijaya', status: 'Proses' }
-            ],
-            kesehatan: [
-                { id: 1, unit: 'PKS MI - Pulo Jantan', tanggal: '2026-10-18', nama: 'Budi Santoso', nikPekerja: '1904112', bagian: 'Stasiun Boiler & Kamar Mesin', jenisMCU: 'MCU Berkala Lengkap', cekHati: 'Ya', sgot: 26, sgpt: 29, cekChe: 'Tidak', che: '', cekSpiro: 'Ya', spirometri: 'Normal', cekAudio: 'Ya', audiometri: 'NIHL Ringan', kesimpulan: 'Fit with Note' },
-                { id: 2, unit: 'PKS MI - Pulo Jantan', tanggal: '2026-04-18', nama: 'Surya Darmawan', nikPekerja: '2007331', bagian: 'Stasiun Kernel & Press', jenisMCU: 'Pemeriksaan Khusus Pendengaran', cekHati: 'Tidak', sgot: '', sgpt: '', cekChe: 'Tidak', che: '', cekSpiro: 'Tidak', spirometri: '', cekAudio: 'Ya', audiometri: 'Normal', kesimpulan: 'Fit to Work' },
-                { id: 3, unit: 'Kebun MI - Aek Kuo', tanggal: '2026-03-21', nama: 'Rina Marlina', nikPekerja: '2103445', bagian: 'Tim Semprot Herbisida', jenisMCU: 'Skrining Pestisida (CHE) & Hati', cekHati: 'Ya', sgot: 28, sgpt: 31, cekChe: 'Ya', che: 88, cekSpiro: 'Tidak', spirometri: '', cekAudio: 'Tidak', audiometri: '', kesimpulan: 'Fit to Work' },
-                { id: 4, unit: 'Kebun MI - Aek Kuo', tanggal: '2026-10-21', nama: 'Joko Susilo', nikPekerja: '1809224', bagian: 'Tim Semprot & Pemupukan', jenisMCU: 'Skrining Pestisida Khusus', cekHati: 'Ya', sgot: 46, sgpt: 52, cekChe: 'Ya', che: 71, cekSpiro: 'Tidak', spirometri: '', cekAudio: 'Tidak', audiometri: '', kesimpulan: 'Perlu Tindak Lanjut' },
-                { id: 5, unit: 'Kebun BM', tanggal: '2025-11-24', nama: 'Hendra Wijaya', nikPekerja: '1805119', bagian: 'Traksi & Bengkel Alat Berat', jenisMCU: 'MCU Berkala', cekHati: 'Tidak', sgot: '', sgpt: '', cekChe: 'Tidak', che: '', cekSpiro: 'Ya', spirometri: 'Normal', cekAudio: 'Ya', audiometri: 'Normal', kesimpulan: 'Fit to Work' },
-                { id: 6, unit: 'Kebun HS', tanggal: '2025-05-27', nama: 'Ahmad Fauzi', nikPekerja: '2201887', bagian: 'Tim Semprot Afdeling III', jenisMCU: 'Skrining Pestisida Berkala', cekHati: 'Tidak', sgot: '', sgpt: '', cekChe: 'Ya', che: 85, cekSpiro: 'Tidak', spirometri: '', cekAudio: 'Tidak', audiometri: '', kesimpulan: 'Fit to Work' }
-            ],
-            lingkungan_air_pakai: [
-                { id: 1, unit: 'PKS MI - Pulo Jantan', bulan: 'Januari', y2024: 14200, y2025: 13800, y2026: 13100, sumber: 'Waduk Utama' },
-                { id: 2, unit: 'PKS MI - Pulo Jantan', bulan: 'Februari', y2024: 13900, y2025: 13500, y2026: 12850, sumber: 'Waduk Utama' },
-                { id: 3, unit: 'Kebun MI - Aek Kuo', bulan: 'Maret', y2024: 14500, y2025: 14100, y2026: 13400, sumber: 'Sungai Aek Kuo' },
-                { id: 4, unit: 'Kebun BM', bulan: 'April', y2024: 15100, y2025: 14600, y2026: 13900, sumber: 'Sumur Bor Afdeling' },
-                { id: 5, unit: 'Kebun HS', bulan: 'Mei', y2024: 15800, y2025: 15200, y2026: 14300, sumber: 'Waduk Blok' },
-                { id: 6, unit: 'PKS MI - Pulo Jantan', bulan: 'Juni', y2024: 16200, y2025: 15500, y2026: 14750, sumber: 'Waduk Utama' }
-            ],
-            lingkungan_kualitas_air: [
-                { id: 1, unit: 'PKS MI - Pulo Jantan', tanggal: '2026-10-12', lokasi: 'Sungai Hulu (Inlet)', ph: 6.8, bod: 2.1, cod: 14.5, tss: 28, status: 'Memenuhi Baku Mutu' },
-                { id: 2, unit: 'PKS MI - Pulo Jantan', tanggal: '2026-10-12', lokasi: 'Sungai Hilir (Outlet)', ph: 7.1, bod: 2.6, cod: 18.2, tss: 34, status: 'Memenuhi Baku Mutu' },
-                { id: 3, unit: 'Kebun MI - Aek Kuo', tanggal: '2026-10-15', lokasi: 'Sungai Batang Pane', ph: 6.9, bod: 2.3, cod: 15.0, tss: 30, status: 'Memenuhi Baku Mutu' }
-            ],
-            lingkungan_udara: [
-                { id: 1, unit: 'PKS MI - Pulo Jantan', tanggal: '2026-09-20', sumber: 'Cerobong Boiler 1', partikulat: 145, so2: 110, no2: 180, status: 'Memenuhi Baku Mutu' },
-                { id: 2, unit: 'PKS MI - Pulo Jantan', tanggal: '2026-09-20', sumber: 'Genset Utama 500 kVA', partikulat: 95, so2: 85, no2: 210, status: 'Memenuhi Baku Mutu' }
-            ],
-            lingkungan_lb3: [
-                { id: 1, unit: 'PKS MI - Pulo Jantan', tanggal: '2026-10-15', jenis: 'Oli Bekas (B105d)', masuk: 450, keluar: 400, sisa: 120, tujuan: 'PT PPLI (Berizin)' },
-                { id: 2, unit: 'Kebun MI - Aek Kuo', tanggal: '2026-10-22', jenis: 'Majun & Kemasan Terkontaminasi', masuk: 85, keluar: 0, sisa: 145, tujuan: 'TPS LB3 Internal' }
-            ],
-            lingkungan_gambut: [
-                { id: 1, unit: 'Kebun BM', tanggal: '2026-11-01', blok: 'Blok A-12 (Zona Lindung)', tmat: -32, curahHujan: 18, status: 'Aman (> -40 cm)' },
-                { id: 2, unit: 'Kebun HS', tanggal: '2026-11-01', blok: 'Blok B-08 (Zona Budidaya)', tmat: -38, curahHujan: 15, status: 'Aman (> -40 cm)' },
-                { id: 3, unit: 'Kebun BM', tanggal: '2026-11-05', blok: 'Blok C-04 (Perbatasan)', tmat: -43, curahHujan: 0, status: 'Waspada (< -40 cm)' }
-            ],
-            lingkungan_ipal: [
-                { id: 1, unit: 'PKS MI - Pulo Jantan', tanggal: '2026-11-02', titik: 'Kolam Anaerobik 1', ph: 7.2, bod: 85, cod: 210, debit: 340, status: 'Normal' },
-                { id: 2, unit: 'PKS MI - Pulo Jantan', tanggal: '2026-11-02', titik: 'Outlet Land Application', ph: 7.5, bod: 62, cod: 165, debit: 310, status: 'Normal' }
-            ],
-            kebakaran: [
-                { id: 1, unit: 'Kebun BM', tanggal: '2026-11-08', lokasi: 'Sektor Utara - Blok D14', lat: 2.2480, lng: 99.8450, tingkat: 'Rendah (Confidence 62%)', tindakan: 'Patroli darat RPK, kondisi lahan lembab', status: 'Terkendali' },
-                { id: 2, unit: 'Kebun HS', tanggal: '2026-11-10', lokasi: 'Sektor Timur - Sempadan Sungai', lat: 2.1850, lng: 99.9120, tingkat: 'Sedang (Confidence 78%)', tindakan: 'Pembasahan embung & pemantauan menara api', status: 'Dipantau' }
-            ],
-            perizinan: [
-                { id: 1, unit: 'PKS MI - Pulo Jantan', kategori: 'Perizinan Lingkungan', nama: 'Izin TPS Limbah B3', instansi: 'DLH Kabupaten', nomor: '660/112/TPS-LB3/2022', terbit: '2022-05-10', berlaku: '2027-05-10' },
-                { id: 2, unit: 'PKS MI - Pulo Jantan', kategori: 'Perizinan Lingkungan', nama: 'Persetujuan Teknis Pemanfaatan Air Limbah (LA)', instansi: 'KLHK', nomor: 'SK.419/MENLHK/SETJEN/2023', terbit: '2023-08-15', berlaku: '2028-08-15' },
-                { id: 3, unit: 'PKS MI - Pulo Jantan', kategori: 'Perizinan K3', nama: 'Sertifikat Laik Operasi (SLO) Boiler No. 1', instansi: 'Disnakertrans Provinsi', nomor: '566/889/SLO-PUBT/2025', terbit: '2025-12-01', berlaku: '2026-12-01' },
-                { id: 4, unit: 'PKS MI - Pulo Jantan', kategori: 'Perizinan Perusahaan', nama: 'Izin Usaha Perkebunan (IUP) & NIB', instansi: 'DPMPTSP Provinsi', nomor: '812000991234', terbit: '2021-03-12', berlaku: '2031-03-12' }
-            ],
-            pelatihan: [
-                { id: 1, unit: 'PKS MI - Pulo Jantan', nama: 'Sertifikasi Ahli K3 Umum Kemnaker', peserta: 'Dwi Azrul Disyamto', penyelenggara: 'PJK3 Mitra Safety', tanggal: '2026-06-18', berlaku: '2029-06-18' },
-                { id: 2, unit: 'Kebun MI - Aek Kuo', nama: 'Pelatihan Regu Pemadam Kebakaran (RPK) Kelas D', peserta: 'Tim RPK Inti (15 Orang)', penyelenggara: 'Manggala Agni', tanggal: '2026-08-22', berlaku: '2028-08-22' }
-            ],
-            sertifikasi: [
-                { id: 1, unit: 'PKS MI - Pulo Jantan', standar: 'ISPO (Indonesian Sustainable Palm Oil)', lembaga: 'PT Mutuagung Lestari', nomor: 'ISPO-0142/2024', berlaku: '2029-04-20', status: 'Aktif' },
-                { id: 2, unit: 'PKS MI - Pulo Jantan', standar: 'ISO 45001:2018 (Sistem Manajemen K3)', lembaga: 'SGS Indonesia', nomor: 'ID23/00918', berlaku: '2026-12-15', status: 'Aktif' },
-                { id: 3, unit: 'PKS MI - Pulo Jantan', standar: 'PROPER Biru KLHK', lembaga: 'Kementerian LHK', nomor: 'SK-PROPER-2025', berlaku: '2026-12-31', status: 'Aktif' }
-            ],
-            agenda: [
-                { id: 1, unit: 'PKS MI - Pulo Jantan', tanggal: '2026-11-18', kegiatan: 'Simulasi Tanggap Darurat Kebakaran & Evakuasi PKS', lokasi: 'Area Pabrik Kelapa Sawit', pic: 'Tinto Karadin', status: 'Terjadwal' },
-                { id: 2, unit: 'Kebun MI - Aek Kuo', tanggal: '2026-11-25', kegiatan: 'Pengambilan Sampel Kualitas Air & Udara Semester II', lokasi: 'Seluruh Titik Penaatan', pic: 'Lab Terakreditasi KAN', status: 'Terjadwal' },
-                { id: 3, unit: 'PKS MI - Pulo Jantan', tanggal: '2026-12-05', kegiatan: 'Rapat Tinjauan Manajemen (RTM) K3L Tahunan', lokasi: 'Ruang Rapat Utama', pic: 'Manajemen & P2K3', status: 'Selesai' }
-            ],
-            anggaran: [
-                { id: 1, unit: 'PKS MI - Pulo Jantan', program: 'Pengadaan APD & Peralatan K3', anggaran: 250000000, realisasi: 215000000, keterangan: 'Helm, sepatu safety, APAR, dan rambu K3' },
-                { id: 2, unit: 'PKS MI - Pulo Jantan', program: 'Pemantauan Lingkungan & Uji Lab', anggaran: 180000000, realisasi: 142000000, keterangan: 'Uji emisi, air permukaan, IPAL, dan TMAT' },
-                { id: 3, unit: 'Kebun BM', program: 'Pencegahan & Sarpras Karhutla', anggaran: 320000000, realisasi: 295000000, keterangan: 'Pompa apung, selang, menara pantau, patroli' },
-                { id: 4, unit: 'PKS MI - Pulo Jantan', program: 'Pengelolaan Limbah B3', anggaran: 150000000, realisasi: 118000000, keterangan: 'Pengangkutan pihak ketiga berizin & TPS' },
-                { id: 5, unit: 'Kebun MI - Aek Kuo', program: 'Pelatihan & Sertifikasi K3L', anggaran: 120000000, realisasi: 96000000, keterangan: 'Sertifikasi AK3U, RPK, dan audit ISPO' }
-            ],
-            capa: [
-                { id: 1, unit: 'PKS MI - Pulo Jantan', sumber: 'Audit Internal ISPO', temuan: 'Beberapa pekerja penyemprot herbisida belum menggunakan masker respirator cartridge ganda', tindakan: 'Pengadaan masker respirator baru dan briefing ulang mandor semprot', pic: 'Dwi Azrul Disyamto', target: '2026-11-20', status: 'Open' },
-                { id: 2, unit: 'Kebun MI - Aek Kuo', sumber: 'Inspeksi P2K3 Bulanan', temuan: 'Pagar pengaman kolam limbah IPAL No. 3 mengalami korosi pada engsel pintu', tindakan: 'Pengelasan ulang engsel pintu dan pengecatan anti karat', pic: 'Hendra Wijaya', target: '2026-11-05', status: 'Closed' },
-                { id: 3, unit: 'Kebun BM', sumber: 'Evaluasi TMAT Gambut', temuan: 'Papan duga TMAT di Blok C-04 tertutup semak belukar sehingga sulit terbaca', tindakan: 'Pembersihan area sekitar papan duga dan pengecatan ulang skala cm', pic: 'Rina Marlina', target: '2026-11-25', status: 'Open' }
-            ],
-            laporan: [
-                { id: 1, unit: 'PKS MI - Pulo Jantan', kategori: 'K3', judul: 'Program K3 & Realisasi (FRM-EHS-010)', instansi: 'Internal EHS / P2K3', frekuensi: 'Bulanan', periode: 'Nov 2026', tglKirim: '2026-11-05', tandaTerima: 'EHS-K3-01', status: 'Terkirim' },
-                { id: 2, unit: 'PKS MI - Pulo Jantan', kategori: 'K3', judul: 'Rapat & Laporan Triwulan P2K3', instansi: 'Disnakertrans Provinsi', frekuensi: 'Triwulan / Bulanan', periode: 'Triwulan III 2026', tglKirim: '2026-10-10', tandaTerima: 'REG-P2K3-0921', status: 'Terkirim' },
-                { id: 3, unit: 'PKS MI - Pulo Jantan', kategori: 'K3', judul: 'FR/SR, Rekap Kecelakaan & Investigasi', instansi: 'EHS Regional & Disnaker', frekuensi: 'Bulanan', periode: 'Nov 2026', tglKirim: '2026-11-04', tandaTerima: 'FRM-EHS-029', status: 'Terkirim' },
-                { id: 4, unit: 'PKS MI - Pulo Jantan', kategori: 'K3', judul: 'Inspeksi K3 Gabungan (APD, APAR, Hydrant, P3K & Kontraktor)', instansi: 'Internal EHS', frekuensi: 'Bulanan', periode: 'Nov 2026', tglKirim: '2026-11-10', tandaTerima: 'FRM-EHS-017/030', status: 'Terkirim' },
-                { id: 5, unit: 'PKS MI - Pulo Jantan', kategori: 'K3', judul: 'Inspeksi Peralatan Pabrik (PAA, Bejana Tekan, Boiler & Petir)', instansi: 'Internal EHS / Disnaker', frekuensi: 'Bulanan', periode: 'Nov 2026', tglKirim: '', tandaTerima: '-', status: 'Pending' },
-                { id: 6, unit: 'Kebun BM', kategori: 'K3', judul: 'Laporan Karhutla (FDRS, Drone Thermal & Sarpras Damkar)', instansi: 'Internal EHS / KLHK', frekuensi: 'Bulanan', periode: 'Nov 2026', tglKirim: '2026-11-08', tandaTerima: 'FRM-AGR-034', status: 'Terkirim' },
-                { id: 7, unit: 'PKS MI - Pulo Jantan', kategori: 'K3', judul: 'Rekapitulasi MCU Karyawan & Uji Riksa Peralatan', instansi: 'Disnakertrans Provinsi', frekuensi: 'Semesteran', periode: 'Semester II 2026', tglKirim: '2026-10-20', tandaTerima: 'MCU-SEM2-26', status: 'Terkirim' },
-                { id: 8, unit: 'PKS MI - Pulo Jantan', kategori: 'K3', judul: 'HIRADC / IBPR & Tindak Lanjut Temuan SMK3', instansi: 'Internal EHS', frekuensi: 'Bulanan', periode: 'Nov 2026', tglKirim: '', tandaTerima: '-', status: 'Pending' },
-
-                { id: 9, unit: 'PKS MI - Pulo Jantan', kategori: 'Lingkungan', judul: 'Kelengkapan Perizinan & Laporan RKL-RPL', instansi: 'DLH Kab. & Provinsi', frekuensi: 'Semesteran', periode: 'Semester I 2026', tglKirim: '2026-07-24', tandaTerima: 'TTE-SIMPEL-88412', status: 'Terkirim' },
-                { id: 10, unit: 'PKS MI - Pulo Jantan', kategori: 'Lingkungan', judul: 'Inventarisasi & Mitigasi Emisi GRK', instansi: 'Internal EHS / KLHK', frekuensi: 'Tahunan / Bulanan', periode: '2026', tglKirim: '2026-11-02', tandaTerima: 'FRM-ENV-001', status: 'Terkirim' },
-                { id: 11, unit: 'Kebun MI - Aek Kuo', kategori: 'Lingkungan', judul: 'Pengelolaan Flora, Fauna & Kawasan Konservasi (incl. Drone)', instansi: 'DLH / BKSDA', frekuensi: 'Semesteran', periode: 'Semester II 2026', tglKirim: '2026-10-18', tandaTerima: 'FRM-ENV-004/007', status: 'Terkirim' },
-                { id: 12, unit: 'PKS MI - Pulo Jantan', kategori: 'Lingkungan', judul: 'Identifikasi Pemanfaatan & Neraca Limbah B3', instansi: 'KLHK (SIRAJA)', frekuensi: 'Bulanan', periode: 'Nov 2026', tglKirim: '2026-10-14', tandaTerima: 'SIRAJA-2026-Q3', status: 'Terkirim' },
-                { id: 13, unit: 'PKS MI - Pulo Jantan', kategori: 'Lingkungan', judul: 'SIMPEL LHU Air (Permukaan, Air Bersih & Air Tanah)', instansi: 'KLHK (SIMPEL)', frekuensi: 'Semesteran', periode: 'Semester I 2026', tglKirim: '2026-07-28', tandaTerima: 'SIMPEL-AIR-26', status: 'Terkirim' },
-                { id: 14, unit: 'PKS MI - Pulo Jantan', kategori: 'Lingkungan', judul: 'SIMPEL LHU Udara, Emisi (Boiler/Genset), Getaran & Bising', instansi: 'KLHK (SIMPEL)', frekuensi: 'Semesteran', periode: 'Semester II 2026', tglKirim: '', tandaTerima: '-', status: 'Pending' },
-                { id: 15, unit: 'PKS MI - Pulo Jantan', kategori: 'Lingkungan', judul: 'SIMPEL LHU Limbah Cair (IPAL), Domestik (IPLD) & Sparing', instansi: 'KLHK (SIMPEL)', frekuensi: 'Bulanan', periode: 'Nov 2026', tglKirim: '2026-11-05', tandaTerima: 'FRM-PKS-039', status: 'Terkirim' }
-            ]
+        const MODULE_META = {
+            dashboard: { title: 'Dashboard Overview', subtitle: 'Ringkasan kinerja K3, lingkungan, kepatuhan, dan realisasi anggaran' },
+            k3: { title: 'Keselamatan Kerja (K3)', subtitle: 'Pemantauan insiden, near miss, inspeksi, P2H, PTW, dan safety talk' },
+            kesehatan: { title: 'Kesehatan Kerja', subtitle: 'Hasil MCU, SGOT-SGPT, Cholinesterase, Spirometri, dan Audiometri' },
+            lingkungan: { title: 'Pemantauan Lingkungan', subtitle: 'Air, udara, limbah B3, TMAT gambut, dan IPAL' },
+            kebakaran: { title: 'Karhutla & Hotspot', subtitle: 'Pemetaan dan verifikasi titik panas lapangan' },
+            perizinan: { title: 'Perizinan & Legalitas', subtitle: 'Monitoring masa berlaku izin perusahaan, K3, dan lingkungan' },
+            pelatihan: { title: 'Pelatihan & Kompetensi', subtitle: 'Daftar sertifikasi dan kompetensi personel' },
+            sertifikasi: { title: 'Sertifikasi Sistem', subtitle: 'Manajemen sertifikasi ISPO, ISO, dan PROPER' },
+            laporan: { title: 'Laporan Instansi', subtitle: 'Arsip pelaporan resmi ke Disnaker, DLH, dan KLHK/SIMPEL' },
+            anggaran: { title: 'Anggaran & Realisasi', subtitle: 'Monitoring pagu dan penyerapan program K3L' },
+            agenda: { title: 'Agenda & Program', subtitle: 'Kalender kegiatan dan program kerja K3L' },
+            capa: { title: 'CAPA', subtitle: 'Tindakan korektif dan pencegahan hasil audit/temuan' },
+            pengaturan: { title: 'Pengaturan & Backup', subtitle: 'Manajemen pengguna, auto-save lokal, dan backup JSON' }
         };
 
-        let appData = {};
-
-        // ==================== 3. STORAGE & STATE INIT ====================
         function normalizeData(data) {
-            [
-                'k3', 'kesehatan', 'lingkungan_air_pakai', 'lingkungan_kualitas_air', 'lingkungan_udara',
-                'lingkungan_lb3', 'lingkungan_gambut', 'lingkungan_ipal', 'kebakaran',
-                'perizinan', 'pelatihan', 'sertifikasi', 'agenda', 'anggaran', 'capa', 'laporan'
-            ].forEach(key => {
-                if (!Array.isArray(data[key])) data[key] = [];
-                data[key].forEach(row => {
-                    if (!row.unit) row.unit = DEFAULT_UNIT;
-                });
+            const base = JSON.parse(JSON.stringify(DEFAULT_DATA));
+            if (!data || typeof data !== 'object') return base;
+            Object.keys(base).forEach(k => {
+                if (k === 'laporan_master') {
+                    data[k] = data[k] && typeof data[k] === 'object' ? data[k] : base[k];
+                } else if (!Array.isArray(data[k])) {
+                    data[k] = base[k];
+                }
             });
-            if (Array.isArray(data.perizinan)) {
-                data.perizinan.forEach(p => {
-                    if (!p.kategori) {
-                        const n = String(p.nama || '').toLowerCase();
-                        if (n.includes('lb3') || n.includes('lingkungan') || n.includes('limbah') || n.includes('amdal') || n.includes('rkl')) {
-                            p.kategori = 'Perizinan Lingkungan';
-                        } else if (n.includes('slo') || n.includes('boiler') || n.includes('k3') || n.includes('paa') || n.includes('disnaker')) {
-                            p.kategori = 'Perizinan K3';
-                        } else {
-                            p.kategori = 'Perizinan Perusahaan';
-                        }
-                    }
-                });
-            }
-            if (!data.laporan_master || typeof data.laporan_master !== 'object') {
-                data.laporan_master = JSON.parse(JSON.stringify(DEFAULT_LAPORAN_MASTER));
-            }
-            if (!Array.isArray(data.laporan_master.judul)) {
-                data.laporan_master.judul = JSON.parse(JSON.stringify(DEFAULT_LAPORAN_MASTER.judul));
-            }
-            if (!Array.isArray(data.laporan_master.frekuensi)) {
-                data.laporan_master.frekuensi = JSON.parse(JSON.stringify(DEFAULT_LAPORAN_MASTER.frekuensi));
-            }
-            if (!Array.isArray(data.laporan_master.instansi)) {
-                data.laporan_master.instansi = JSON.parse(JSON.stringify(DEFAULT_LAPORAN_MASTER.instansi));
-            }
             return data;
         }
 
         function loadData() {
-            const savedUsers = localStorage.getItem('satria360_users_list');
-            if (savedUsers) {
-                try { USERS = JSON.parse(savedUsers); } catch (e) {}
-            }
-
-            const saved = localStorage.getItem('satria360_data_v1');
-            if (saved) {
-                try {
-                    appData = JSON.parse(saved);
-                    normalizeData(appData);
-                    if (Array.isArray(appData.capa)) {
-                        appData.capa.forEach(item => {
-                            if (item.status !== 'Open' && item.status !== 'Closed') {
-                                item.status = (item.status === 'Selesai' || item.status === 'Close') ? 'Closed' : 'Open';
-                            }
-                        });
-                    }
-                } catch (e) {
-                    appData = normalizeData(JSON.parse(JSON.stringify(DEFAULT_DATA)));
+            try {
+                const rawData = localStorage.getItem('satria360_data_v1');
+                appData = rawData ? normalizeData(JSON.parse(rawData)) : normalizeData(DEFAULT_DATA);
+                const rawUsers = localStorage.getItem('satria360_users_list');
+                if (rawUsers) {
+                    const parsedUsers = JSON.parse(rawUsers);
+                    if (Array.isArray(parsedUsers) && parsedUsers.length > 0) USERS = parsedUsers;
                 }
-            } else {
-                appData = normalizeData(JSON.parse(JSON.stringify(DEFAULT_DATA)));
+            } catch (e) {
+                appData = normalizeData(DEFAULT_DATA);
             }
-        }
-
-        function saveUsers() {
-            localStorage.setItem('satria360_users_list', JSON.stringify(USERS));
-            writeToLocalFileHandle();
-            saveToSupabase();
         }
 
         function saveData() {
@@ -1300,201 +1207,163 @@
             saveToSupabase();
         }
 
-        function checkSession() {
-            const savedUser = localStorage.getItem('satria360_user');
-            if (savedUser) {
-                try {
-                    currentUser = JSON.parse(savedUser);
-                    showApp();
-                } catch (e) {
-                    localStorage.removeItem('satria360_user');
+        function saveUsers() {
+            localStorage.setItem('satria360_users_list', JSON.stringify(USERS));
+            writeToLocalFileHandle();
+            saveToSupabase();
+        }
+
+        async function loadFromSupabase() {
+            if (!supabaseClient) return;
+            isSyncingSupabase = true;
+            try {
+                const { data, error } = await supabaseClient
+                    .from('satria_store')
+                    .select('updated_at, payload')
+                    .eq('id', 'main_db')
+                    .maybeSingle();
+
+                if (error) {
+                    showToast(`Gagal koneksi Supabase: ${error.message}`, 'danger');
+                    return;
                 }
+                if (data && data.payload) {
+                    applySupabasePayload(data.payload, data.updated_at, false);
+                    showToast('Data tersinkron dengan Supabase Cloud', 'success');
+                } else {
+                    await saveToSupabase();
+                }
+            } catch (e) {
+                showToast(`Error koneksi Supabase: ${e.message || e}`, 'danger');
+            } finally {
+                isSyncingSupabase = false;
             }
         }
 
-        // ==================== 4. AUTHENTICATION & PROFILE SYNC ====================
-        function handleLogin() {
-            const nikInput = document.getElementById('login-nik').value.trim();
-            const errEl = document.getElementById('login-error');
-            const found = USERS.find(u => u.nik === nikInput);
-            if (found) {
-                errEl.classList.add('hidden');
-                currentUser = found;
-                localStorage.setItem('satria360_user', JSON.stringify(found));
-                showApp();
-                showToast(`Selamat datang, ${found.name} (${found.role})`, 'success');
-            } else {
-                errEl.classList.remove('hidden');
+        async function saveToSupabase() {
+            if (!supabaseClient || isSyncingSupabase) return;
+            isSyncingSupabase = true;
+            try {
+                const nowIso = new Date().toISOString();
+                const { error } = await supabaseClient
+                    .from('satria_store')
+                    .upsert({
+                        id: 'main_db',
+                        payload: { appData, users: USERS },
+                        updated_at: nowIso
+                    }, { onConflict: 'id' });
+                if (error) {
+                    showToast(`Gagal simpan Supabase: ${error.message}`, 'danger');
+                } else {
+                    lastSupabaseUpdatedAt = nowIso;
+                }
+            } catch (e) {
+                console.warn('Supabase save error:', e);
+            } finally {
+                isSyncingSupabase = false;
             }
         }
 
-        function quickLogin(nik) {
-            document.getElementById('login-nik').value = nik;
-            handleLogin();
-        }
-
-        function logout() {
-            if (isInspectorActive) toggleInspectorMode(false);
-            localStorage.removeItem('satria360_user');
-            currentUser = null;
-            document.getElementById('deviceViewport').classList.add('hidden');
-            document.getElementById('login-overlay').classList.remove('hidden');
-            document.getElementById('login-nik').value = '';
-        }
-
-        function showApp() {
-            document.getElementById('login-overlay').classList.add('hidden');
-            document.getElementById('deviceViewport').classList.remove('hidden');
-            
-            updateHeaderProfile();
-            updateSidebarCapaBadge();
-            updateNotifications();
-            switchTab(currentModule || 'dashboard');
-        }
-
-        function updateHeaderProfile() {
-            if (!currentUser) return;
-            document.getElementById('user-name').textContent = currentUser.name;
-            document.getElementById('user-avatar').textContent = currentUser.initials;
-            document.getElementById('user-role-badge').textContent = `${currentUser.role} • NIK ${currentUser.nik}`;
-
-            const adminAccess = isAdmin();
-            const sistemSection = document.getElementById('nav-section-sistem');
-            if (sistemSection) {
-                sistemSection.classList.toggle('hidden', !adminAccess);
-            }
-
-            const inspectorBtn = document.getElementById('toggle-inspector-btn');
-            if (inspectorBtn) {
-                inspectorBtn.classList.toggle('hidden', !adminAccess);
-            }
-            if (!adminAccess && isInspectorActive) {
-                toggleInspectorMode(false);
-            }
-
-            const printBtn = document.getElementById('btn-print-app');
-            if (printBtn) {
-                printBtn.classList.toggle('hidden', !adminAccess);
-            }
-
-            const autoSaveBtn = document.getElementById('btn-local-autosave');
-            if (autoSaveBtn) {
-                autoSaveBtn.classList.toggle('hidden', !adminAccess);
-            }
-            if (!adminAccess && (isLocalAutoSaveEnabled || localFileHandle)) {
-                localFileHandle = null;
-                localFileName = '';
-                isLocalAutoSaveEnabled = false;
-                localAutoSaveNeedsPermission = false;
-                lastAutoSaveTime = '';
-            }
-            updateAutoSaveUI();
-        }
-
-        function handlePrintClick() {
-            if (!isAdmin()) {
-                showToast('Akses ditolak: Fitur Cetak khusus untuk role Admin.', 'danger');
+        function subscribeToSupabaseRealtime() {
+            if (!supabaseClient) return;
+            const host = window.location.hostname || '';
+            if (host.includes('scf.usercontent.goog') || window.location.protocol === 'blob:') {
+                startSupabasePolling(5000);
                 return;
             }
-            const mainEl = document.getElementById('main-content');
-            if (mainEl) {
-                mainEl.setAttribute('data-print-date', new Date().toLocaleString('id-ID'));
+            try {
+                if (supabaseRealtimeChannel) {
+                    supabaseClient.removeChannel(supabaseRealtimeChannel);
+                    supabaseRealtimeChannel = null;
+                }
+                supabaseRealtimeChannel = supabaseClient
+                    .channel('satria-store-live')
+                    .on('postgres_changes', {
+                        event: '*',
+                        schema: 'public',
+                        table: 'satria_store',
+                        filter: 'id=eq.main_db'
+                    }, (payload) => {
+                        const row = payload && payload.new;
+                        if (row && row.payload) {
+                            applySupabasePayload(row.payload, row.updated_at, true);
+                        }
+                    })
+                    .subscribe((status) => {
+                        if (status !== 'SUBSCRIBED') {
+                            startSupabasePolling(5000);
+                        }
+                    });
+            } catch (e) {
+                startSupabasePolling(5000);
             }
-            window.print();
         }
 
-        function handleUnitFilterChange(val) {
-            selectedUnit = val;
-            ['unit-filter', 'unit-filter-mobile'].forEach(id => {
-                const filterEl = document.getElementById(id);
-                if (filterEl) {
-                    filterEl.value = val;
-                    if (val !== 'ALL') {
-                        filterEl.classList.add('border-emerald-300', 'bg-emerald-600/50', 'text-white');
-                        filterEl.classList.remove('border-white/20', 'bg-white/10');
-                    } else {
-                        filterEl.classList.remove('border-emerald-300', 'bg-emerald-600/50');
-                        filterEl.classList.add('border-white/20', 'bg-white/10', 'text-white');
-                    }
-                }
-            });
-            updateSidebarCapaBadge();
-            updateNotifications();
-            switchTab(currentModule);
-        }
+        function isAdmin() { return currentUser && currentUser.role === 'Admin'; }
+        function canEdit() { return currentUser && (currentUser.role === 'Admin' || currentUser.role === 'User'); }
 
         function filterByUnit(list) {
             if (!Array.isArray(list)) return [];
             if (selectedUnit === 'ALL') return list;
-            return list.filter(item => item.unit === selectedUnit);
+            return list.filter(item => !item.unit || item.unit === selectedUnit);
         }
 
-        function formatUnitShort(unitName) {
-            const unitMap = {
-                'PKS MI - Pulo Jantan': 'MI_PJ',
-                'Kebun MI - Aek Kuo': 'MI_KUO',
-                'Kebun BM': 'BM',
-                'Kebun HS': 'HS'
+        function formatUnitShort(u) {
+            if (!u) return '-';
+            if (u.includes('Pulo Jantan')) return 'MI_PJ';
+            if (u.includes('Aek Kuo')) return 'MI_KUO';
+            if (u.includes('BM')) return 'BM';
+            if (u.includes('HS')) return 'HS';
+            return u;
+        }
+
+        function formatDateID(iso) {
+            if (!iso) return '-';
+            const d = new Date(iso);
+            if (isNaN(d.getTime())) return iso;
+            return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+        }
+
+        function formatRupiah(num) {
+            const n = Number(num || 0);
+            return 'Rp ' + n.toLocaleString('id-ID');
+        }
+
+        function showToast(msg, type = 'info') {
+            const c = document.getElementById('toast-container');
+            if (!c) return;
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                danger: 'bg-red-600 text-white',
+                warning: 'bg-amber-500 text-slate-950',
+                info: 'bg-slate-800 text-white'
             };
-            return unitMap[unitName] || unitName || '-';
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 ${colors[type] || colors.info}`;
+            el.textContent = msg;
+            c.appendChild(el);
+            setTimeout(() => el.remove(), 3500);
         }
 
-        function renderCapaStatusBadge(item) {
-            const isOpen = item.status === 'Open';
-            const pillClasses = isOpen
-                ? 'bg-red-50 text-red-700 border border-red-200 hover:bg-red-100/80'
-                : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100/80';
-            const dotClasses = isOpen ? 'bg-red-500' : 'bg-emerald-500';
-            return `<button onclick="toggleCapaStatus(${item.id})" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-tight transition ${pillClasses}" title="Klik untuk mengubah status Open / Closed"><span class="w-1.5 h-1.5 rounded-full ${dotClasses} shrink-0"></span><span>${item.status}</span></button>`;
-        }
-
-        function renderAgendaStatusBadge(item) {
-            const isTerjadwal = item.status === 'Terjadwal';
-            return `<button onclick="toggleAgendaStatus(${item.id})" class="px-2.5 py-1 rounded-full text-[11px] font-bold transition ${isTerjadwal ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'}" title="Klik untuk mengubah status">${item.status}</button>`;
-        }
-
-        function toggleAgendaStatus(id) {
-            if (!canEdit()) return;
-            const item = (appData.agenda || []).find(a => a.id === id);
-            if (item) {
-                item.status = item.status === 'Terjadwal' ? 'Selesai' : 'Terjadwal';
-                saveData();
-                showToast(`Status Agenda diubah menjadi ${item.status}`, 'info');
-                switchTab(currentModule);
-            }
-        }
-
-        function toggleCapaStatus(id) {
-            if (!canEdit()) return;
-            const item = (appData.capa || []).find(c => c.id === id);
-            if (item) {
-                item.status = item.status === 'Open' ? 'Closed' : 'Open';
-                saveData();
-                showToast(`Status CAPA diubah menjadi ${item.status}`, 'info');
-                switchTab(currentModule);
-            }
-        }
-
-        function canEdit() {
-            return currentUser && (currentUser.role === 'Admin' || currentUser.role === 'User');
-        }
-
-        function isAdmin() {
-            return currentUser && currentUser.role === 'Admin';
+        function handleUnitFilterChange(val) {
+            selectedUnit = val;
+            const dSel = document.getElementById('unit-filter');
+            const mSel = document.getElementById('unit-filter-mobile');
+            if (dSel && dSel.value !== val) dSel.value = val;
+            if (mSel && mSel.value !== val) mSel.value = val;
+            switchTab(currentModule);
         }
 
         function toggleSidebar() {
-            const sb = document.getElementById('appSidebar');
-            const bd = document.getElementById('sidebar-backdrop');
-            if (!sb) return;
-
+            const sidebar = document.getElementById('appSidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            if (!sidebar) return;
             if (window.innerWidth >= 1024) {
-                // Desktop: ubah antara lebar penuh (w-64) dan mode mini ikon saja (sidebar-mini)
-                sb.classList.toggle('sidebar-mini');
+                sidebar.classList.toggle('sidebar-mini');
             } else {
-                // Mobile & Tablet: slide-in drawer + backdrop
-                sb.classList.toggle('-translate-x-full');
-                if (bd) bd.classList.toggle('hidden');
+                const isClosed = sidebar.classList.contains('-translate-x-full');
+                sidebar.classList.toggle('-translate-x-full', !isClosed);
+                if (backdrop) backdrop.classList.toggle('hidden', !isClosed);
             }
         }
 
@@ -1503,230 +1372,194 @@
             if (dd) dd.classList.toggle('hidden');
         }
 
+        function handlePrintClick() {
+            const mc = document.getElementById('main-content');
+            if (mc) mc.setAttribute('data-print-date', new Date().toLocaleString('id-ID'));
+            window.print();
+        }
+
+        function updateHeaderProfile() {
+            if (!currentUser) return;
+            const av = document.getElementById('user-avatar');
+            const nm = document.getElementById('user-name');
+            const rl = document.getElementById('user-role-badge');
+            if (av) av.textContent = currentUser.initials || generateInitials(currentUser.name);
+            if (nm) nm.textContent = currentUser.name;
+            if (rl) rl.textContent = currentUser.role;
+
+            const adminIds = ['nav-section-sistem', 'btn-local-autosave', 'btn-print-app', 'toggle-inspector-btn'];
+            adminIds.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.toggle('hidden', !isAdmin());
+            });
+        }
+
         function updateSidebarCapaBadge() {
-            const openCount = filterByUnit(appData.capa || []).filter(c => c.status === 'Open').length;
             const badge = document.getElementById('sidebar-capa-badge');
-            if (badge) {
-                badge.textContent = openCount;
-                badge.classList.toggle('hidden', openCount === 0);
-            }
+            if (!badge) return;
+            const openCount = (appData.capa || []).filter(c => c.status === 'Open').length;
+            badge.textContent = openCount;
+            badge.classList.toggle('hidden', openCount === 0);
         }
 
         function updateNotifications() {
-            const alerts = [];
-            const today = new Date();
-
-            filterByUnit(appData.perizinan || []).forEach(p => {
-                const exp = new Date(p.berlaku);
-                const diffDays = Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
-                if (diffDays <= 60) {
-                    const isExpired = diffDays < 0;
-                    alerts.push({
-                        type: isExpired ? 'danger' : 'warning',
-                        title: isExpired ? `Izin Telah Kedaluwarsa` : `Izin Mendekati Kadaluarsa`,
-                        desc: `${p.nama} berlaku s/d ${formatDateID(p.berlaku)} (${isExpired ? `lewat ${Math.abs(diffDays)} hari` : `${diffDays} hari lagi`})`
-                    });
-                }
-            });
-
-            const openCapa = filterByUnit(appData.capa || []).filter(c => c.status === 'Open');
-            if (openCapa.length > 0) {
-                alerts.push({
-                    type: 'danger',
-                    title: `${openCapa.length} Temuan CAPA Masih Open`,
-                    desc: `Segera lakukan tindak lanjut penyelesaian tindakan korektif.`
-                });
-            }
-
-            filterByUnit(appData.lingkungan_gambut || []).forEach(g => {
-                if (Number(g.tmat) < -40) {
-                    alerts.push({
-                        type: 'warning',
-                        title: `TMAT Gambut Waspada`,
-                        desc: `${g.blok}: Tinggi muka air ${g.tmat} cm (< -40 cm)`
-                    });
-                }
-            });
-
             const dot = document.getElementById('notif-dot');
-            const count = document.getElementById('notif-count');
-            const list = document.getElementById('notif-list');
-
-            if (count) count.textContent = alerts.length;
-            if (dot) dot.classList.toggle('hidden', alerts.length === 0);
-
-            if (list) {
-                if (alerts.length === 0) {
-                    list.innerHTML = `<div class="p-4 text-center text-slate-400">Tidak ada peringatan aktif</div>`;
-                } else {
-                    list.innerHTML = alerts.map(a => `
-                        <div class="p-3 hover:bg-slate-50 flex items-start gap-2.5">
-                            <i class="fa-solid ${a.type === 'danger' ? 'fa-circle-exclamation text-red-500' : 'fa-triangle-exclamation text-amber-500'} mt-0.5"></i>
-                            <div>
-                                <p class="font-bold text-slate-800">${a.title}</p>
-                                <p class="text-slate-500 text-[11px] mt-0.5">${a.desc}</p>
-                            </div>
-                        </div>
-                    `).join('');
-                }
+            const countEl = document.getElementById('notif-count');
+            const listEl = document.getElementById('notif-list');
+            const openCapa = (appData.capa || []).filter(c => c.status === 'Open');
+            if (dot) dot.classList.toggle('hidden', openCapa.length === 0);
+            if (countEl) countEl.textContent = openCapa.length;
+            if (listEl) {
+                listEl.innerHTML = openCapa.length === 0
+                    ? `<div class="p-4 text-center text-slate-400">Tidak ada peringatan baru</div>`
+                    : openCapa.slice(0, 5).map(c => `<div onclick="switchTab('capa'); toggleNotifDropdown()" class="p-3 hover:bg-slate-50 cursor-pointer"><p class="font-bold text-slate-800 truncate">${c.temuan}</p><p class="text-[10px] text-slate-500">CAPA Open • Target: ${formatDateID(c.target)}</p></div>`).join('');
             }
         }
 
-        function showToast(message, type = 'success') {
-            const container = document.getElementById('toast-container');
-            if (!container) return;
-            const toast = document.createElement('div');
-            const colors = {
-                success: 'bg-emerald-800 text-white border-emerald-600',
-                info: 'bg-slate-800 text-white border-slate-600',
-                warning: 'bg-amber-700 text-white border-amber-500',
-                danger: 'bg-red-700 text-white border-red-500'
-            };
-            toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs font-medium flex items-center gap-2.5 transform transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.success}`;
-            toast.innerHTML = `
-                <i class="fa-solid ${type === 'danger' ? 'fa-circle-exclamation' : type === 'warning' ? 'fa-triangle-exclamation' : 'fa-circle-check'}"></i>
-                <span>${message}</span>
-            `;
-            container.appendChild(toast);
-            requestAnimationFrame(() => {
-                toast.classList.remove('translate-y-2', 'opacity-0');
-            });
-            setTimeout(() => {
-                toast.classList.add('translate-y-2', 'opacity-0');
-                setTimeout(() => toast.remove(), 300);
-            }, 3000);
-        }
-
-        function formatRupiah(angka) {
-            return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(angka || 0);
-        }
-
-        function formatDateID(dateStr) {
-            if (!dateStr) return '-';
-            const str = String(dateStr).trim();
-            const match = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
-            if (match) {
-                const bulanShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-                const monthIdx = parseInt(match[2], 10) - 1;
-                const monthLabel = bulanShort[monthIdx] || match[2];
-                return `${match[3]}-${monthLabel}-${match[1]}`;
-            }
-            return str;
-        }
-
-        function destroyCharts() {
-            Object.values(chartInstances).forEach(chart => {
-                if (chart && typeof chart.destroy === 'function') chart.destroy();
-            });
-            chartInstances = {};
-        }
-
-        // ==================== 5. ROUTING & MODULES ====================
-        const MODULE_META = {
-            dashboard: { title: 'Dashboard Overview', subtitle: 'Ringkasan kinerja K3, lingkungan, kepatuhan, dan realisasi anggaran' },
-            k3: { title: 'Keselamatan Kerja', subtitle: 'Pemantauan inspeksi K3, safety talk, near miss, dan jam kerja aman' },
-            kesehatan: { title: 'Kesehatan Kerja', subtitle: 'Hasil pemeriksaan kesehatan berkala: SGOT-SGPT, Cholinesterase, Spirometri, & Audiometri' },
-            lingkungan: { title: 'Pemantauan Lingkungan Hidup', subtitle: 'Pemakaian air, kualitas air sungai, emisi udara, limbah B3, TMAT gambut, dan IPAL' },
-            kebakaran: { title: 'Pencegahan Karhutla & Hotspot', subtitle: 'Pemantauan titik panas (hotspot), peta koordinat, dan kesiapsiagaan RPK' },
-            perizinan: { title: 'Perizinan & Legalitas', subtitle: 'Pemantauan masa berlaku izin lingkungan, TPS LB3, dan SLO peralatan' },
-            pelatihan: { title: 'Pelatihan & Kompetensi', subtitle: 'Rekapitulasi sertifikasi personel, ahli K3, dan pelatihan tanggap darurat' },
-            sertifikasi: { title: 'Sertifikasi Sistem & Keberlanjutan', subtitle: 'Status sertifikasi ISPO, ISO 45001, dan penilaian PROPER KLHK' },
-            agenda: { title: 'Agenda & Program Kerja', subtitle: 'Jadwal kegiatan K3L, simulasi tanggap darurat, dan pengambilan sampel' },
-            anggaran: { title: 'Anggaran & Realisasi K3L', subtitle: 'Monitoring penyerapan anggaran program keselamatan dan lingkungan hidup' },
-            capa: { title: 'CAPA (Corrective Action and Preventive Action)', subtitle: 'Tindak lanjut temuan audit & inspeksi (klik status untuk ubah Open / Closed)' },
-            laporan: { title: 'Laporan Instansi Pemerintah', subtitle: 'Arsip pelaporan wajib ke KLHK, DLH, dan Disnakertrans' },
-            pengaturan: { title: 'Pengaturan & Backup Data', subtitle: 'Manajemen hak akses pengguna dan cadangan database lokal' }
-        };
-
-        function switchTab(mod) {
-            if (mod === 'pengaturan' && !isAdmin()) {
-                showToast('Akses ditolak: Menu Pengaturan khusus Administrator.', 'danger');
-                mod = 'dashboard';
-            }
-            currentModule = mod;
-            destroyCharts();
-
-            const contentScroller = document.getElementById('mainContentContainer');
-            if (contentScroller) contentScroller.scrollTop = 0;
-
-            document.querySelectorAll('.nav-item').forEach(btn => {
-                const isActive = btn.getAttribute('data-nav') === mod;
-                btn.className = `nav-item w-full flex items-center ${btn.getAttribute('data-nav') === 'capa' ? 'justify-between' : ''} gap-3 px-3 py-2.5 rounded-xl text-left transition ${
-                    isActive ? 'bg-[#0B6E3D] text-white font-semibold shadow-sm' : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                }`;
-            });
-
-            document.querySelectorAll('.bnav-item').forEach(btn => {
-                const isActive = btn.getAttribute('data-bnav') === mod;
-                btn.className = `bnav-item flex flex-col items-center justify-center gap-0.5 py-1 px-2 text-[10px] transition ${
-                    isActive ? 'text-[#0B6E3D] font-bold' : 'text-slate-400 font-medium hover:text-slate-600'
-                }`;
-            });
-
-            const sb = document.getElementById('appSidebar');
-            if (sb && !sb.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
-                toggleSidebar();
-            }
-
-            const meta = MODULE_META[mod] || { title: mod, subtitle: '' };
-            document.getElementById('page-title').textContent = meta.title;
-            document.getElementById('page-subtitle').textContent = meta.subtitle;
-
-            const container = document.getElementById('main-content');
-            switch (mod) {
-                case 'dashboard': renderDashboard(container); break;
-                case 'k3': renderK3(container); break;
-                case 'kesehatan': renderKesehatan(container); break;
-                case 'lingkungan': renderLingkungan(container); break;
-                case 'kebakaran': renderKebakaran(container); break;
-                case 'perizinan': renderPerizinan(container); break;
-                case 'pelatihan': renderPelatihan(container); break;
-                case 'sertifikasi': renderSertifikasi(container); break;
-                case 'agenda': renderAgenda(container); break;
-                case 'anggaran': renderAnggaran(container); break;
-                case 'capa': renderCapa(container); break;
-                case 'laporan': renderLaporan(container); break;
-                case 'pengaturan': renderPengaturan(container); break;
-            }
-        }
-
-        // ==================== 6. DASHBOARD ====================
-        function openQuickReportModal(defaultCat = 'Insiden K3', k3Kat = 'Kecelakaan Kerja') {
-            if (!canEdit()) {
-                showToast('Mode Viewer: Anda hanya memiliki akses lihat data.', 'warning');
+        function handleLogin() {
+            const input = document.getElementById('login-nik');
+            const err = document.getElementById('login-error');
+            const nik = input ? input.value.trim() : '';
+            const found = USERS.find(u => u.nik === nik);
+            if (!found) {
+                if (err) err.classList.remove('hidden');
                 return;
             }
-            const tglEl = document.getElementById('qr-tanggal');
-            if (tglEl) tglEl.value = new Date().toISOString().slice(0, 10);
-            const unitEl = document.getElementById('qr-unit');
-            if (unitEl && selectedUnit !== 'ALL') unitEl.value = selectedUnit;
-            const descEl = document.getElementById('qr-deskripsi');
-            if (descEl) descEl.value = '';
-            selectQuickCategory('k3', k3Kat, defaultCat);
-            document.getElementById('quick-report-modal')?.classList.remove('hidden');
+            if (err) err.classList.add('hidden');
+            currentUser = found;
+            localStorage.setItem('satria360_user', JSON.stringify(currentUser));
+            checkSession();
+        }
+
+        function quickLogin(nik) {
+            const input = document.getElementById('login-nik');
+            if (input) input.value = nik;
+            handleLogin();
+        }
+
+        function logout() {
+            currentUser = null;
+            localStorage.removeItem('satria360_user');
+            document.getElementById('login-overlay')?.classList.remove('hidden');
+            document.getElementById('deviceViewport')?.classList.add('hidden');
+        }
+
+        function checkSession() {
+            try {
+                const raw = localStorage.getItem('satria360_user');
+                if (raw && !currentUser) currentUser = JSON.parse(raw);
+            } catch (e) {}
+            if (currentUser) {
+                document.getElementById('login-overlay')?.classList.add('hidden');
+                document.getElementById('deviceViewport')?.classList.remove('hidden');
+                updateHeaderProfile();
+                updateSidebarCapaBadge();
+                updateNotifications();
+                switchTab(currentModule || 'dashboard');
+            }
+        }
+
+        function switchTab(tabId) {
+            currentModule = tabId;
+            const meta = MODULE_META[tabId] || MODULE_META.dashboard;
+            const titleEl = document.getElementById('page-title');
+            const subEl = document.getElementById('page-subtitle');
+            if (titleEl) titleEl.textContent = meta.title;
+            if (subEl) subEl.textContent = meta.subtitle;
+
+            document.querySelectorAll('.nav-item').forEach(btn => {
+                const active = btn.getAttribute('data-nav') === tabId;
+                btn.classList.toggle('bg-emerald-600', active);
+                btn.classList.toggle('text-white', active);
+                btn.classList.toggle('text-slate-300', !active);
+            });
+            document.querySelectorAll('.bnav-item').forEach(btn => {
+                const active = btn.getAttribute('data-bnav') === tabId;
+                btn.classList.toggle('text-[#0B6E3D]', active);
+                btn.classList.toggle('font-bold', active);
+                btn.classList.toggle('text-slate-400', !active);
+            });
+
+            if (window.innerWidth < 1024) {
+                document.getElementById('appSidebar')?.classList.add('-translate-x-full');
+                document.getElementById('sidebar-backdrop')?.classList.add('hidden');
+            }
+
+            Object.values(chartInstances).forEach(ch => { try { ch.destroy(); } catch (e) {} });
+            chartInstances = {};
+
+            const container = document.getElementById('main-content');
+            if (!container) return;
+            const renderers = {
+                dashboard: renderDashboard,
+                k3: renderK3,
+                kesehatan: renderKesehatan,
+                lingkungan: renderLingkungan,
+                kebakaran: renderKebakaran,
+                perizinan: renderPerizinan,
+                pelatihan: renderPelatihan,
+                sertifikasi: renderSertifikasi,
+                laporan: renderLaporan,
+                anggaran: renderAnggaran,
+                agenda: renderAgenda,
+                capa: renderCapa,
+                pengaturan: renderPengaturan
+            };
+            (renderers[tabId] || renderDashboard)(container);
+        }
+
+        function openQuickReportModal() {
+            const m = document.getElementById('quick-report-modal');
+            const dt = document.getElementById('qr-tanggal');
+            if (dt && !dt.value) dt.value = new Date().toISOString().slice(0, 10);
+            if (m) m.classList.remove('hidden');
         }
 
         function closeQuickReportModal() {
             document.getElementById('quick-report-modal')?.classList.add('hidden');
         }
 
-        function selectQuickCategory(targetDataset, k3Category, labelName) {
-            if (targetDataset !== 'k3') {
-                closeQuickReportModal();
-                openCrudModal(targetDataset);
-                return;
-            }
-            const katInput = document.getElementById('qr-k3-kategori');
-            if (katInput) katInput.value = k3Category || 'Kecelakaan Kerja';
-
+        function selectQuickCategory(datasetKey, k3Kategori, label) {
             document.querySelectorAll('.qr-cat-btn').forEach(btn => {
-                const isSelected = btn.getAttribute('data-qr-cat') === labelName;
-                btn.className = `qr-cat-btn p-3 rounded-2xl transition flex flex-col items-center text-center gap-1.5 ${
-                    isSelected
-                        ? 'border-2 border-[#0B6E3D] bg-emerald-50/70'
-                        : 'border border-slate-200 hover:border-emerald-400 bg-white'
-                }`;
+                const active = btn.getAttribute('data-qr-cat') === label;
+                btn.classList.toggle('border-2', active);
+                btn.classList.toggle('border-[#0B6E3D]', active);
+                btn.classList.toggle('bg-emerald-50/70', active);
             });
+            const kInput = document.getElementById('qr-k3-kategori');
+            if (kInput && k3Kategori) kInput.value = k3Kategori;
+            if (datasetKey !== 'k3') triggerQuickReport(datasetKey);
+        }
+
+        function renderCapaStatusBadge(item) {
+            const isClosed = item.status === 'Closed';
+            const cls = isClosed ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-red-50 text-red-700 border-red-200';
+            const dot = isClosed ? 'bg-emerald-500' : 'bg-red-500';
+            return `<button onclick="toggleCapaStatus(${item.id})" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${cls}"><span class="w-1.5 h-1.5 rounded-full ${dot}"></span><span>${item.status}</span></button>`;
+        }
+
+        function toggleCapaStatus(id) {
+            if (!canEdit()) return;
+            const item = (appData.capa || []).find(c => c.id === id);
+            if (!item) return;
+            item.status = item.status === 'Closed' ? 'Open' : 'Closed';
+            saveData();
+            switchTab('capa');
+        }
+
+        function renderAgendaStatusBadge(item) {
+            const isDone = item.status === 'Selesai';
+            const cls = isDone ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200';
+            return `<button onclick="toggleAgendaStatus(${item.id})" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${cls}">${item.status}</button>`;
+        }
+
+        function toggleAgendaStatus(id) {
+            if (!canEdit()) return;
+            const item = (appData.agenda || []).find(a => a.id === id);
+            if (!item) return;
+            item.status = item.status === 'Selesai' ? 'Terjadwal' : 'Selesai';
+            saveData();
+            switchTab('agenda');
         }
 
         function submitQuickK3Report(e) {
@@ -5426,6 +5259,8 @@
         checkSession();
         initLocalAutoSave();
         loadFromSupabase();
+        subscribeToSupabaseRealtime();
+        setupMobileAutoSync();
     </script>
 </body>
 </html>
