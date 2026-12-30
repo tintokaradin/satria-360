@@ -335,14 +335,14 @@
                 </header>
 
                 <!-- Independent Scrollable Main Content Container -->
-                <div id="mainContentContainer" class="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar p-2.5 sm:p-6 pb-20 lg:pb-8 bg-[#F4F7F6]">
+                <div id="mainContentContainer" class="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar p-2.5 sm:p-6 pb-28 lg:pb-8 bg-[#F4F7F6]">
                     <main id="main-content" class="max-w-7xl mx-auto space-y-3.5 sm:space-y-6 pb-8">
                         <!-- Dynamic Module Content Rendered Here -->
                     </main>
                 </div>
 
                 <!-- Mobile Bottom Navigation Bar (HSE Mobile Style) -->
-                <nav id="mobile-bottom-nav" class="lg:hidden shrink-0 bg-white border-t border-slate-200 px-2 py-1.5 flex items-center justify-around z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.04)] print:hidden">
+                <nav id="mobile-bottom-nav" class="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around z-30 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] print:hidden overflow-visible">
                     <button onclick="switchTab('dashboard')" data-bnav="dashboard" class="bnav-item flex flex-col items-center justify-center gap-0.5 py-1 px-2 text-[#0B6E3D] font-bold text-[10px]">
                         <i class="fa-solid fa-house text-sm"></i>
                         <span>Beranda</span>
@@ -351,7 +351,7 @@
                         <i class="fa-solid fa-clipboard-check text-sm"></i>
                         <span>Aktivitas</span>
                     </button>
-                    <button onclick="openQuickReportModal()" class="flex flex-col items-center justify-center -mt-5">
+                    <button onclick="openQuickReportModal()" class="flex flex-col items-center justify-center -mt-6">
                         <span class="w-12 h-12 rounded-full bg-gradient-to-br from-[#0E7C47] to-[#08522E] text-white flex items-center justify-center shadow-lg ring-4 ring-white text-lg active:scale-95 transition">
                             <i class="fa-solid fa-plus"></i>
                         </span>
