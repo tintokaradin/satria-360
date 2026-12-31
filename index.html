@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SATRIA-360 - Sistem Aktif Tanggap Risiko, Insiden dan Alam</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23059669'/%3E%3Cstop offset='100%25' stop-color='%230f766e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M32 12L16 19v13c0 10.5 6.8 19.8 16 22.8 9.2-3 16-12.3 16-22.8V19L32 12z' fill='none' stroke='%23a7f3d0' stroke-width='3.5' stroke-linejoin='round'/%3E%3Cpath d='M32 12v42.8c9.2-3 16-12.3 16-22.8V19L32 12z' fill='%23a7f3d0' fill-opacity='0.3'/%3E%3C/svg%3E">
     
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
@@ -578,55 +579,43 @@
                         <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
                             <i class="fa-solid fa-id-badge"></i>
                         </span>
-                        <input type="text" id="login-nik" placeholder="Masukkan NIK (Contoh: 1711209)" 
+                        <input type="text" id="login-nik" placeholder="Masukkan NIK" 
                             class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
                             onkeydown="if(event.key==='Enter') handleLogin()">
                     </div>
-                    <p id="login-error" class="text-xs text-red-600 mt-1.5 hidden flex items-center gap-1">
-                        <i class="fa-solid fa-circle-exclamation"></i> <span>NIK tidak terdaftar dalam sistem.</span>
+                    <p id="login-error" class="text-[11px] text-red-600 mt-1.5 hidden flex items-center gap-1">
+                        <i class="fa-solid fa-circle-exclamation"></i> <span>NIK tidak ditemukan dalam sistem.</span>
                     </p>
                 </div>
 
-                <button onclick="handleLogin()" class="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 text-sm">
-                    <i class="fa-solid fa-right-to-bracket"></i> Masuk ke Aplikasi
+                <button type="button" onclick="handleLogin()" class="w-full py-2.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-bold text-sm rounded-xl shadow-md transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-right-to-bracket"></i>
+                    <span>Masuk ke Aplikasi</span>
                 </button>
 
-                <!-- Quick Demo Login Section -->
+                <!-- Quick Demo Login Section (Password Protected) -->
                 <div class="pt-4 border-t border-slate-100">
-                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 text-center mb-3">Akses Cepat Akun Demo</p>
-                    <div class="grid grid-cols-1 gap-2">
-                        <button onclick="quickLogin('1711209')" class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/60 transition text-left group">
-                            <div class="flex items-center gap-2.5">
-                                <span class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xs">TK</span>
-                                <div>
-                                    <p class="text-xs font-bold text-slate-800 group-hover:text-emerald-800">Tinto Karadin</p>
-                                    <p class="text-[11px] text-slate-500">NIK: 1711209</p>
-                                </div>
-                            </div>
-                            <span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 text-emerald-800">Admin</span>
+                    <div class="flex items-center justify-between mb-3">
+                        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Akses Cepat Akun Demo</p>
+                        <button type="button" id="demo-lock-toggle-btn" onclick="toggleDemoAccessLock()" class="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1 transition">
+                            <i class="fa-solid fa-lock text-[10px]"></i> <span>Buka</span>
                         </button>
-
-                        <button onclick="quickLogin('2208552')" class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/60 transition text-left group">
-                            <div class="flex items-center gap-2.5">
-                                <span class="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs">DA</span>
-                                <div>
-                                    <p class="text-xs font-bold text-slate-800 group-hover:text-blue-800">Dwi Azrul Disyamto</p>
-                                    <p class="text-[11px] text-slate-500">NIK: 2208552</p>
-                                </div>
-                            </div>
-                            <span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-blue-100 text-blue-800">User</span>
-                        </button>
-
-                        <button onclick="quickLogin('1212009')" class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 hover:border-amber-400 hover:bg-amber-50/60 transition text-left group">
-                            <div class="flex items-center gap-2.5">
-                                <span class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-xs">MJ</span>
-                                <div>
-                                    <p class="text-xs font-bold text-slate-800 group-hover:text-amber-800">Martin Johansen</p>
-                                    <p class="text-[11px] text-slate-500">NIK: 1212009</p>
-                                </div>
-                            </div>
-                            <span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 text-amber-800">Viewer</span>
-                        </button>
+                    </div>
+                    <div id="demo-password-box" class="hidden space-y-2 mb-2">
+                        <div class="flex gap-2">
+                            <input type="password" id="demo-access-password" placeholder="Masukkan password demo"
+                                onkeydown="if(event.key==='Enter') unlockQuickLogin()"
+                                class="flex-1 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 outline-none">
+                            <button type="button" onclick="unlockQuickLogin()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shrink-0">
+                                Buka
+                            </button>
+                        </div>
+                        <p id="demo-password-error" class="text-[11px] text-red-600 hidden flex items-center gap-1">
+                            <i class="fa-solid fa-circle-exclamation"></i> <span>Password salah.</span>
+                        </p>
+                    </div>
+                    <div id="quick-login-list" class="hidden grid grid-cols-1 gap-2 max-h-56 overflow-y-auto pr-1 custom-scrollbar">
+                        <!-- Diisi otomatis dari daftar USERS -->
                     </div>
                 </div>
             </div>
@@ -1207,6 +1196,7 @@
             if (Array.isArray(payload.users) && payload.users.length > 0) {
                 USERS = payload.users;
                 localStorage.setItem('satria360_users_list', JSON.stringify(USERS));
+                renderQuickLoginList();
             }
             if (currentUser) {
                 updateSidebarCapaBadge();
@@ -1483,6 +1473,7 @@
 
         function saveUsers() {
             localStorage.setItem('satria360_users_list', JSON.stringify(USERS));
+            renderQuickLoginList();
             writeToLocalFileHandle();
             saveToSupabase();
         }
@@ -1652,43 +1643,98 @@
             window.print();
         }
 
-        function updateHeaderProfile() {
-            if (!currentUser) return;
-            const av = document.getElementById('user-avatar');
-            const nm = document.getElementById('user-name');
-            const rl = document.getElementById('user-role-badge');
-            if (av) av.textContent = currentUser.initials || generateInitials(currentUser.name);
-            if (nm) nm.textContent = currentUser.name;
-            if (rl) rl.textContent = currentUser.jabatan ? `${currentUser.role} • ${currentUser.jabatan}` : currentUser.role;
+        let isQuickLoginUnlocked = false;
+        const DEMO_ACCESS_PASSWORD = '12344';
 
-            const adminIds = ['nav-section-sistem', 'btn-local-autosave', 'btn-print-app', 'toggle-inspector-btn'];
-            adminIds.forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.classList.toggle('hidden', !isAdmin());
-            });
-            syncUnitFilterDropdowns();
-        }
+        function toggleDemoAccessLock() {
+            const pwdBox = document.getElementById('demo-password-box');
+            const listEl = document.getElementById('quick-login-list');
+            const errEl = document.getElementById('demo-password-error');
+            const btn = document.getElementById('demo-lock-toggle-btn');
 
-        function updateSidebarCapaBadge() {
-            const badge = document.getElementById('sidebar-capa-badge');
-            if (!badge) return;
-            const openCount = (appData.capa || []).filter(c => c.status === 'Open').length;
-            badge.textContent = openCount;
-            badge.classList.toggle('hidden', openCount === 0);
-        }
-
-        function updateNotifications() {
-            const dot = document.getElementById('notif-dot');
-            const countEl = document.getElementById('notif-count');
-            const listEl = document.getElementById('notif-list');
-            const openCapa = (appData.capa || []).filter(c => c.status === 'Open');
-            if (dot) dot.classList.toggle('hidden', openCapa.length === 0);
-            if (countEl) countEl.textContent = openCapa.length;
-            if (listEl) {
-                listEl.innerHTML = openCapa.length === 0
-                    ? `<div class="p-4 text-center text-slate-400">Tidak ada peringatan baru</div>`
-                    : openCapa.slice(0, 5).map(c => `<div onclick="switchTab('capa'); toggleNotifDropdown()" class="p-3 hover:bg-slate-50 cursor-pointer"><p class="font-bold text-slate-800 truncate">${c.temuan}</p><p class="text-[10px] text-slate-500">CAPA Open • Target: ${formatDateID(c.target)}</p></div>`).join('');
+            if (isQuickLoginUnlocked) {
+                isQuickLoginUnlocked = false;
+                listEl?.classList.add('hidden');
+                pwdBox?.classList.add('hidden');
+                if (btn) btn.innerHTML = '<i class="fa-solid fa-lock text-[10px]"></i> <span>Buka</span>';
+                return;
             }
+
+            if (pwdBox) {
+                const willOpen = pwdBox.classList.contains('hidden');
+                pwdBox.classList.toggle('hidden', !willOpen);
+                errEl?.classList.add('hidden');
+                if (willOpen) {
+                    const input = document.getElementById('demo-access-password');
+                    if (input) {
+                        input.value = '';
+                        setTimeout(() => input.focus(), 50);
+                    }
+                }
+            }
+        }
+
+        function unlockQuickLogin() {
+            const input = document.getElementById('demo-access-password');
+            const errEl = document.getElementById('demo-password-error');
+            const pwdBox = document.getElementById('demo-password-box');
+            const listEl = document.getElementById('quick-login-list');
+            const btn = document.getElementById('demo-lock-toggle-btn');
+
+            const val = input ? input.value.trim() : '';
+            if (val !== DEMO_ACCESS_PASSWORD) {
+                errEl?.classList.remove('hidden');
+                return;
+            }
+
+            isQuickLoginUnlocked = true;
+            errEl?.classList.add('hidden');
+            pwdBox?.classList.add('hidden');
+            renderQuickLoginList();
+            listEl?.classList.remove('hidden');
+            if (btn) btn.innerHTML = '<i class="fa-solid fa-lock-open text-[10px]"></i> <span>Sembunyikan</span>';
+        }
+
+        function renderQuickLoginList() {
+            const container = document.getElementById('quick-login-list');
+            if (!container) return;
+            if (!Array.isArray(USERS) || USERS.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-400 text-center py-2">Belum ada akun terdaftar.</p>`;
+                return;
+            }
+            container.innerHTML = USERS.map(u => {
+                const role = u.role || 'User';
+                const isAdminRole = role === 'Admin';
+                const isUserRole = role === 'User';
+                const hoverClass = isAdminRole
+                    ? 'hover:border-emerald-400 hover:bg-emerald-50/60 group-hover:text-emerald-800'
+                    : isUserRole
+                        ? 'hover:border-blue-400 hover:bg-blue-50/60 group-hover:text-blue-800'
+                        : 'hover:border-amber-400 hover:bg-amber-50/60 group-hover:text-amber-800';
+                const avatarClass = isAdminRole
+                    ? 'bg-emerald-100 text-emerald-700'
+                    : isUserRole
+                        ? 'bg-blue-100 text-blue-700'
+                        : 'bg-amber-100 text-amber-700';
+                const badgeClass = isAdminRole
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : isUserRole
+                        ? 'bg-blue-100 text-blue-800'
+                        : 'bg-amber-100 text-amber-800';
+                const initials = u.initials || generateInitials(u.name);
+                return `
+                    <button onclick="quickLogin('${u.nik}')" class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 ${hoverClass} transition text-left group">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-8 h-8 rounded-lg ${avatarClass} flex items-center justify-center font-bold text-xs shrink-0">${initials}</span>
+                            <div class="min-w-0">
+                                <p class="text-xs font-bold text-slate-800 truncate">${u.name}</p>
+                                <p class="text-[11px] text-slate-500 truncate">NIK: ${u.nik}${u.jabatan ? ' • ' + u.jabatan : ''}</p>
+                            </div>
+                        </div>
+                        <span class="px-2 py-0.5 text-[10px] font-bold rounded-full ${badgeClass} shrink-0 ml-2">${role}</span>
+                    </button>
+                `;
+            }).join('');
         }
 
         function handleLogin() {
@@ -1702,6 +1748,7 @@
             }
             if (err) err.classList.add('hidden');
             currentUser = found;
+            currentModule = 'dashboard';
             localStorage.setItem('satria360_user', JSON.stringify(currentUser));
             checkSession();
         }
@@ -1717,6 +1764,66 @@
             localStorage.removeItem('satria360_user');
             document.getElementById('login-overlay')?.classList.remove('hidden');
             document.getElementById('deviceViewport')?.classList.add('hidden');
+        }
+
+        function updateHeaderProfile() {
+            if (!currentUser) return;
+            const nameEl = document.getElementById('user-name');
+            const roleEl = document.getElementById('user-role-badge');
+            const avatarEl = document.getElementById('user-avatar');
+            if (nameEl) nameEl.textContent = currentUser.name || '-';
+            if (roleEl) roleEl.textContent = currentUser.role || 'User';
+            if (avatarEl) avatarEl.textContent = currentUser.initials || generateInitials(currentUser.name);
+
+            const admin = isAdmin();
+            document.getElementById('nav-section-sistem')?.classList.toggle('hidden', !admin);
+            document.getElementById('btn-local-autosave')?.classList.toggle('hidden', !admin);
+            document.getElementById('btn-print-app')?.classList.toggle('hidden', !admin);
+            document.getElementById('toggle-inspector-btn')?.classList.toggle('hidden', !admin);
+
+            if (typeof syncUnitFilterDropdowns === 'function') {
+                syncUnitFilterDropdowns();
+            }
+        }
+
+        function updateSidebarCapaBadge() {
+            const badge = document.getElementById('sidebar-capa-badge');
+            if (!badge) return;
+            const openCount = filterByUnit(appData.capa || []).filter(c => c.status === 'Open').length;
+            badge.textContent = openCount;
+            badge.classList.toggle('hidden', openCount === 0);
+        }
+
+        function updateNotifications() {
+            const dot = document.getElementById('notif-dot');
+            const countEl = document.getElementById('notif-count');
+            const listEl = document.getElementById('notif-list');
+            if (!listEl) return;
+
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const items = [];
+
+            filterByUnit(appData.capa || []).filter(c => c.status === 'Open').forEach(c => {
+                items.push({ tab: 'capa', text: `CAPA Open: ${c.temuan || '-'}`, meta: `${formatUnitShort(c.unit)} • Target ${formatDateID(c.target)}` });
+            });
+            filterByUnit(appData.agenda || []).filter(a => a.status === 'Terjadwal').forEach(a => {
+                items.push({ tab: 'agenda', text: `Agenda: ${a.kegiatan || '-'}`, meta: `${formatUnitShort(a.unit)} • ${formatDateID(a.tanggal)}` });
+            });
+
+            if (countEl) countEl.textContent = items.length;
+            if (dot) dot.classList.toggle('hidden', items.length === 0);
+
+            if (items.length === 0) {
+                listEl.innerHTML = `<div class="p-4 text-center text-slate-400">Tidak ada peringatan baru</div>`;
+            } else {
+                listEl.innerHTML = items.slice(0, 10).map(n => `
+                    <button type="button" onclick="switchTab('${n.tab}'); toggleNotifDropdown();" class="w-full text-left px-3 py-2.5 hover:bg-slate-50 transition">
+                        <p class="font-semibold text-slate-800 truncate">${n.text}</p>
+                        <p class="text-[10px] text-slate-500 mt-0.5 truncate">${n.meta}</p>
+                    </button>
+                `).join('');
+            }
         }
 
         function checkSession() {
@@ -4059,6 +4166,37 @@
             const filteredList = catFilter === 'ALL' ? baseList : baseList.filter(p => (p.kategori || 'Perizinan Perusahaan') === catFilter);
 
             container.innerHTML = `
+                ${(() => {
+                    const today = new Date();
+                    today.setHours(0, 0, 0, 0);
+                    let aktif = 0, akanBerakhir = 0, kedaluwarsa = 0;
+                    filteredList.forEach(item => {
+                        if (!item.berlaku) return;
+                        const exp = new Date(item.berlaku);
+                        if (isNaN(exp.getTime())) return;
+                        exp.setHours(0, 0, 0, 0);
+                        const diff = Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
+                        if (diff < 0) kedaluwarsa++;
+                        else if (diff <= 60) akanBerakhir++;
+                        else aktif++;
+                    });
+                    return `
+                        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-semibold whitespace-nowrap shrink-0">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0"></span>
+                                <span>Aktif: <span class="font-bold">${aktif}</span></span>
+                            </span>
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold whitespace-nowrap shrink-0">
+                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
+                                <span>Akan Berakhir: <span class="font-bold">${akanBerakhir}</span></span>
+                            </span>
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-50 border border-red-200 text-red-800 text-[10px] font-semibold whitespace-nowrap shrink-0">
+                                <span class="w-1.5 h-1.5 rounded-full bg-red-600 shrink-0"></span>
+                                <span>Kedaluwarsa: <span class="font-bold">${kedaluwarsa}</span></span>
+                            </span>
+                        </div>
+                    `;
+                })()}
                 <div class="flex flex-wrap gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-xs">
                     ${tabs.map(t => {
                         const cnt = t.id === 'ALL' ? baseList.length : baseList.filter(p => (p.kategori || 'Perizinan Perusahaan') === t.id).length;
@@ -4074,38 +4212,118 @@
                         `;
                     }).join('')}
                 </div>
-                ${renderGenericTable('perizinan', catFilter === 'ALL' ? 'Daftar Seluruh Perizinan & Legalitas' : `Daftar ${catFilter}`, [
+                ${renderGenericTable('perizinan', catFilter === 'ALL' ? 'Daftar Perizinan & Legalitas' : `Daftar ${catFilter}`, [
                     { key: 'kategori', label: 'Kategori', badge: true },
                     { key: 'nama', label: 'Nama Perizinan / SLO' },
                     { key: 'instansi', label: 'Instansi Penerbit' },
                     { key: 'nomor', label: 'Nomor SK / Izin' },
-                    { key: 'terbit', label: 'Tgl Terbit' },
+                    { key: 'terbit', label: 'Tanggal Terbit' },
                     { key: 'berlaku', label: 'Berlaku S/D', expiry: true }
                 ], filteredList)}
             `;
         }
 
         function renderPelatihan(container) {
-            container.innerHTML = renderGenericTable('pelatihan', 'Daftar Pelatihan & Sertifikasi Personel', [
+            const pelatihanList = filterByUnit(appData.pelatihan || []);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            let aktifCount = 0;
+            let akanBerakhirCount = 0;
+            let kedaluwarsaCount = 0;
+
+            pelatihanList.forEach(item => {
+                if (!item.berlaku) return;
+                const exp = new Date(item.berlaku);
+                if (isNaN(exp.getTime())) return;
+                exp.setHours(0, 0, 0, 0);
+                const diff = Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
+                if (diff < 0) kedaluwarsaCount++;
+                else if (diff <= 60) akanBerakhirCount++;
+                else aktifCount++;
+            });
+
+            container.innerHTML = `
+                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-semibold whitespace-nowrap shrink-0">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0"></span>
+                        <span>Aktif: <span class="font-bold">${aktifCount}</span></span>
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold whitespace-nowrap shrink-0">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
+                        <span>Akan Berakhir: <span class="font-bold">${akanBerakhirCount}</span></span>
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-50 border border-red-200 text-red-800 text-[10px] font-semibold whitespace-nowrap shrink-0">
+                        <span class="w-1.5 h-1.5 rounded-full bg-red-600 shrink-0"></span>
+                        <span>Kedaluwarsa: <span class="font-bold">${kedaluwarsaCount}</span></span>
+                    </span>
+                </div>
+                ${renderGenericTable('pelatihan', 'Daftar Pelatihan & Kompetensi Personel', [
+                    { key: 'nama', label: 'Nama Pelatihan / Sertifikasi' },
+                    { key: 'peserta', label: 'Nama / Kelompok Peserta' },
+                    { key: 'penyelenggara', label: 'Penyelenggara' },
+                    { key: 'tanggal', label: 'Tanggal Pelaksanaan' },
+                    { key: 'berlaku', label: 'Berlaku S/D', expiry: true }
+                ], pelatihanList)}
+            `;
+        }
+
+        function renderPelatihan(container) {
+            container.innerHTML = renderGenericTable('pelatihan', 'Daftar Pelatihan & Kompetensi Personel', [
                 { key: 'nama', label: 'Nama Pelatihan / Sertifikasi' },
                 { key: 'peserta', label: 'Nama / Kelompok Peserta' },
-                { key: 'penyelenggara', label: 'Penyelenggara / PJK3' },
+                { key: 'penyelenggara', label: 'Penyelenggara' },
                 { key: 'tanggal', label: 'Tanggal Pelaksanaan' },
-                { key: 'berlaku', label: 'Masa Berlaku S/D', expiry: true }
+                { key: 'berlaku', label: 'Berlaku S/D', expiry: true }
             ]);
         }
 
         function renderSertifikasi(container) {
-            container.innerHTML = renderGenericTable('sertifikasi', 'Sertifikasi Sistem Manajemen & Keberlanjutan', [
-                { key: 'standar', label: 'Standar / Skema' },
-                { key: 'lembaga', label: 'Lembaga Sertifikasi' },
-                { key: 'nomor', label: 'Nomor Sertifikat' },
-                { key: 'berlaku', label: 'Berlaku S/D', expiry: true },
-                { key: 'status', label: 'Status', badge: true }
-            ]);
+            const sertifikasiList = filterByUnit(appData.sertifikasi || []);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            let aktifCount = 0;
+            let akanBerakhirCount = 0;
+            let kedaluwarsaCount = 0;
+
+            sertifikasiList.forEach(item => {
+                if (!item.berlaku) return;
+                const exp = new Date(item.berlaku);
+                if (isNaN(exp.getTime())) return;
+                exp.setHours(0, 0, 0, 0);
+                const diff = Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
+                if (diff < 0) kedaluwarsaCount++;
+                else if (diff <= 60) akanBerakhirCount++;
+                else aktifCount++;
+            });
+
+            container.innerHTML = `
+                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-semibold whitespace-nowrap shrink-0">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0"></span>
+                        <span>Aktif: <span class="font-bold">${aktifCount}</span></span>
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold whitespace-nowrap shrink-0">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
+                        <span>Akan Berakhir: <span class="font-bold">${akanBerakhirCount}</span></span>
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-50 border border-red-200 text-red-800 text-[10px] font-semibold whitespace-nowrap shrink-0">
+                        <span class="w-1.5 h-1.5 rounded-full bg-red-600 shrink-0"></span>
+                        <span>Kedaluwarsa: <span class="font-bold">${kedaluwarsaCount}</span></span>
+                    </span>
+                </div>
+                ${renderGenericTable('sertifikasi', 'Daftar Sertifikasi Sistem & Keberlanjutan', [
+                    { key: 'standar', label: 'Standar / Skema' },
+                    { key: 'lembaga', label: 'Lembaga Sertifikasi' },
+                    { key: 'nomor', label: 'Nomor Sertifikat' },
+                    { key: 'berlaku', label: 'Berlaku S/D', expiry: true },
+                    { key: 'status', label: 'Status', badge: true }
+                ], sertifikasiList)}
+            `;
         }
 
-        function shiftAgendaMonth(delta) {
+        function changeAgendaMonth(delta) {
             agendaCalMonth += delta;
             if (agendaCalMonth < 0) {
                 agendaCalMonth = 11;
@@ -4114,264 +4332,106 @@
                 agendaCalMonth = 0;
                 agendaCalYear += 1;
             }
+            agendaSelectedDate = '';
             renderAgenda(document.getElementById('main-content'));
         }
 
         function selectAgendaDate(isoDate) {
-            // Reset range filter saat memilih tanggal spesifik di kalender
-            agendaFilterStart = '';
-            agendaFilterEnd = '';
-            const idx = agendaSelectedDates.indexOf(isoDate);
-            if (idx > -1) {
-                agendaSelectedDates.splice(idx, 1);
-            } else {
-                agendaSelectedDates.push(isoDate);
-                agendaSelectedDates.sort();
-            }
-            agendaSelectedDate = agendaSelectedDates.length === 1 ? agendaSelectedDates[0] : '';
-            renderAgenda(document.getElementById('main-content'));
-        }
-
-        function applyAgendaDateRange() {
-            const startEl = document.getElementById('agenda-filter-start');
-            const endEl = document.getElementById('agenda-filter-end');
-            agendaFilterStart = startEl ? startEl.value : '';
-            agendaFilterEnd = endEl ? endEl.value : '';
-            if (agendaFilterStart && agendaFilterEnd && agendaFilterStart > agendaFilterEnd) {
-                const temp = agendaFilterStart;
-                agendaFilterStart = agendaFilterEnd;
-                agendaFilterEnd = temp;
-            }
-            if (agendaFilterStart || agendaFilterEnd) {
-                agendaSelectedDates = [];
-                agendaSelectedDate = '';
-                const focusDate = agendaFilterStart || agendaFilterEnd;
-                const d = new Date(focusDate);
-                if (!isNaN(d.getTime())) {
-                    agendaCalYear = d.getFullYear();
-                    agendaCalMonth = d.getMonth();
-                }
-            }
-            agendaFilterPopoverOpen = false;
-            renderAgenda(document.getElementById('main-content'));
-        }
-
-        function toggleAgendaFilterPopover() {
-            agendaFilterPopoverOpen = !agendaFilterPopoverOpen;
-            renderAgenda(document.getElementById('main-content'));
-        }
-
-        function clearAgendaDateFilter() {
-            agendaSelectedDate = '';
-            agendaSelectedDates = [];
-            agendaFilterStart = '';
-            agendaFilterEnd = '';
-            agendaFilterPopoverOpen = false;
-            renderAgenda(document.getElementById('main-content'));
-        }
-
-        function clearAgendaDateFilter() {
-            agendaSelectedDate = '';
-            agendaSelectedDates = [];
-            agendaFilterStart = '';
-            agendaFilterEnd = '';
+            agendaSelectedDate = agendaSelectedDate === isoDate ? '' : isoDate;
             renderAgenda(document.getElementById('main-content'));
         }
 
         function renderAgenda(container) {
+            const allAgenda = filterByUnit(appData.agenda || []);
             const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
             const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+
             const firstDay = new Date(agendaCalYear, agendaCalMonth, 1).getDay();
             const daysInMonth = new Date(agendaCalYear, agendaCalMonth + 1, 0).getDate();
-            const todayIso = new Date().toISOString().slice(0, 10);
 
-            const allUnitAgenda = filterByUnit(appData.agenda || []);
+            const yearAgenda = allAgenda.filter(a => a.tanggal && String(a.tanggal).startsWith(`${agendaCalYear}-`));
+            const terjadwalYearCount = yearAgenda.filter(a => a.status === 'Terjadwal').length;
+            const selesaiYearCount = yearAgenda.filter(a => a.status === 'Selesai').length;
+
             const eventsByDate = {};
-            allUnitAgenda.forEach(ev => {
-                if (!ev.tanggal) return;
-                if (!eventsByDate[ev.tanggal]) eventsByDate[ev.tanggal] = [];
-                eventsByDate[ev.tanggal].push(ev);
+            allAgenda.forEach(a => {
+                if (!a.tanggal) return;
+                const dKey = String(a.tanggal).slice(0, 10);
+                if (!eventsByDate[dKey]) eventsByDate[dKey] = [];
+                eventsByDate[dKey].push(a);
             });
 
-            const hasRangeFilter = Boolean(agendaFilterStart || agendaFilterEnd);
-            const hasMultiFilter = agendaSelectedDates.length > 0;
-            const hasAnyFilter = hasRangeFilter || hasMultiFilter;
-
-            const isIsoInRange = (iso) => {
-                if (!hasRangeFilter) return false;
-                if (agendaFilterStart && agendaFilterEnd) {
-                    const minD = agendaFilterStart <= agendaFilterEnd ? agendaFilterStart : agendaFilterEnd;
-                    const maxD = agendaFilterStart <= agendaFilterEnd ? agendaFilterEnd : agendaFilterStart;
-                    return iso >= minD && iso <= maxD;
-                }
-                if (agendaFilterStart) return iso >= agendaFilterStart;
-                if (agendaFilterEnd) return iso <= agendaFilterEnd;
-                return false;
-            };
-
+            const todayIso = new Date().toISOString().slice(0, 10);
             let calCells = '';
             for (let i = 0; i < firstDay; i++) {
-                calCells += `<div class="h-12 sm:h-16 bg-slate-50/50 rounded-xl border border-transparent"></div>`;
+                calCells += `<div class="h-12 sm:h-14 rounded-lg bg-slate-50/50 border border-slate-100"></div>`;
             }
             for (let d = 1; d <= daysInMonth; d++) {
                 const mm = String(agendaCalMonth + 1).padStart(2, '0');
                 const dd = String(d).padStart(2, '0');
                 const iso = `${agendaCalYear}-${mm}-${dd}`;
-                const dayOfWeek = new Date(agendaCalYear, agendaCalMonth, d).getDay();
-                const isSunday = dayOfWeek === 0;
-                const dayEvents = eventsByDate[iso] || [];
+                const evs = eventsByDate[iso] || [];
                 const isToday = iso === todayIso;
-                const isSelected = agendaSelectedDates.includes(iso) || isIsoInRange(iso);
-
+                const isSelected = iso === agendaSelectedDate;
                 calCells += `
-                    <button type="button" onclick="selectAgendaDate('${iso}')"
-                        class="h-12 sm:h-16 p-1 sm:p-1.5 rounded-xl border text-left flex flex-col justify-between transition ${
-                            isSelected ? 'border-emerald-600 bg-emerald-100 ring-2 ring-emerald-500/40' :
-                            isToday ? 'border-[#0B6E3D] bg-[#0B6E3D]/15 ring-1 ring-[#0B6E3D]/40 hover:bg-[#0B6E3D]/25' :
-                            dayEvents.length > 0 ? 'border-slate-200 bg-white hover:border-emerald-300 shadow-2xs' :
-                            'border-slate-100 bg-white/80 hover:bg-slate-50'
-                        }">
-                        <span class="text-[10px] sm:text-xs font-bold leading-none ${
-                            isToday
-                                ? `bg-[#0B6E3D] ${isSunday ? 'text-red-200' : 'text-white'} px-1.5 py-0.5 rounded-md`
-                                : isSunday
-                                    ? 'text-red-600'
-                                    : isSelected
-                                        ? 'text-emerald-800'
-                                        : 'text-slate-700'
-                        }">${d}</span>
-                        <div class="w-full space-y-0.5 overflow-hidden">
-                            ${dayEvents.slice(0, 2).map(ev => `
-                                <div class="text-[8px] sm:text-[9px] px-1 py-0.2 rounded truncate font-semibold ${ev.status === 'Selesai' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}" title="${ev.kegiatan}">
-                                    ${ev.kegiatan}
-                                </div>
-                            `).join('')}
-                            ${dayEvents.length > 2 ? `<div class="text-[8px] text-slate-500 font-bold">+${dayEvents.length - 2} lagi</div>` : ''}
-                        </div>
+                    <button type="button" onclick="selectAgendaDate('${iso}')" class="h-12 sm:h-14 p-1 rounded-lg border text-left flex flex-col justify-between transition ${
+                        isSelected ? 'border-emerald-600 bg-emerald-50 ring-1 ring-emerald-500' :
+                        isToday ? 'border-emerald-400 bg-emerald-50/40' :
+                        'border-slate-200 bg-white hover:bg-slate-50'
+                    }">
+                        <span class="text-[10px] sm:text-xs font-bold ${isToday ? 'text-emerald-700' : 'text-slate-700'}">${d}</span>
+                        ${evs.length > 0 ? `<div class="flex flex-wrap gap-0.5">
+                            ${evs.slice(0, 3).map(ev => `<span class="w-1.5 h-1.5 rounded-full ${ev.status === 'Selesai' ? 'bg-emerald-500' : 'bg-amber-500'}" title="${ev.kegiatan}"></span>`).join('')}
+                        </div>` : ''}
                     </button>
                 `;
             }
 
-            const tableRows = hasRangeFilter
-                ? allUnitAgenda.filter(a => a.tanggal && isIsoInRange(a.tanggal))
-                : hasMultiFilter
-                    ? allUnitAgenda.filter(a => a.tanggal && agendaSelectedDates.includes(a.tanggal))
-                    : allUnitAgenda;
-
-            let tableTitle = 'Jadwal Agenda & Program Kerja K3L';
-            if (hasRangeFilter) {
-                const startLbl = agendaFilterStart ? formatDateID(agendaFilterStart) : '...';
-                const endLbl = agendaFilterEnd ? formatDateID(agendaFilterEnd) : '...';
-                tableTitle = `Jadwal Agenda (${startLbl} s/d ${endLbl})`;
-            } else if (agendaSelectedDates.length === 1) {
-                tableTitle = `Jadwal Agenda Tanggal ${formatDateID(agendaSelectedDates[0])}`;
-            } else if (agendaSelectedDates.length > 1) {
-                tableTitle = `Jadwal Agenda (${agendaSelectedDates.length} Tanggal Dipilih)`;
-            }
-
-            const filterButtonLabel = hasRangeFilter
-                ? `${agendaFilterStart ? formatDateID(agendaFilterStart) : 'Awal'} s/d ${agendaFilterEnd ? formatDateID(agendaFilterEnd) : 'Akhir'}`
-                : 'Filter Tanggal';
+            const tableRows = agendaSelectedDate
+                ? allAgenda.filter(a => String(a.tanggal).slice(0, 10) === agendaSelectedDate)
+                : yearAgenda;
 
             container.innerHTML = `
-                <!-- Kalender Bulanan Interaktif -->
-                <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-visible">
-                    <div class="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-[#064224] rounded-t-2xl flex flex-wrap items-center justify-between gap-2" style="background: linear-gradient(135deg, #0B6E3D 0%, #095831 100%);">
-                        <div class="flex items-center gap-2.5">
-                            <span class="w-8 h-8 rounded-xl bg-white/15 border border-white/20 text-emerald-100 flex items-center justify-center text-sm">
-                                <i class="fa-regular fa-calendar-days"></i>
-                            </span>
-                            <div>
-                                <h3 class="text-xs sm:text-sm font-bold text-white">${monthNames[agendaCalMonth]} ${agendaCalYear}</h3>
-                                <p class="text-[10px] sm:text-[11px] text-emerald-100">Klik beberapa tanggal (multi) atau gunakan Filter Tanggal untuk rentang</p>
-                            </div>
+                <!-- Pill Badge Ringkasan Tahun Aktif (di atas kalender) -->
+                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold whitespace-nowrap shrink-0">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
+                        <span>Terjadwal (${agendaCalYear}): <span class="font-bold">${terjadwalYearCount}</span></span>
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-semibold whitespace-nowrap shrink-0">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0"></span>
+                        <span>Selesai (${agendaCalYear}): <span class="font-bold">${selesaiYearCount}</span></span>
+                    </span>
+                </div>
+
+                <!-- Kalender Agenda -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-3.5 sm:p-5 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-xs sm:text-sm font-bold text-slate-800">Kalender Agenda &amp; Program K3L</h3>
+                            <p class="text-[10px] sm:text-[11px] text-slate-500">${agendaSelectedDate ? `Menampilkan tanggal ${formatDateID(agendaSelectedDate)}` : `Klik tanggal untuk memfilter daftar kegiatan tahun ${agendaCalYear}`}</p>
                         </div>
-                        <div class="flex flex-wrap items-center gap-1.5 relative">
-                            <button type="button" onclick="toggleAgendaFilterPopover()"
-                                class="px-3 py-1.5 rounded-lg ${hasRangeFilter ? 'bg-emerald-400 text-slate-950 border-emerald-300' : 'bg-white/15 hover:bg-white/25 text-white border-white/25'} border text-[10.5px] font-bold flex items-center gap-1.5 transition">
-                                <i class="fa-solid fa-filter text-[10px]"></i>
-                                <span>${filterButtonLabel}</span>
-                                <i class="fa-solid fa-chevron-down text-[9px]"></i>
-                            </button>
-
-                            ${agendaFilterPopoverOpen ? `
-                            <div class="absolute right-0 top-full mt-2 w-72 sm:w-80 bg-white text-slate-800 rounded-2xl shadow-2xl border border-slate-200 p-4 z-40 space-y-3">
-                                <div class="flex items-center justify-between border-b border-slate-100 pb-2">
-                                    <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                                        <i class="fa-solid fa-calendar-range text-[#0B6E3D]"></i> Filter Rentang Tanggal
-                                    </span>
-                                    <button type="button" onclick="toggleAgendaFilterPopover()" class="text-slate-400 hover:text-slate-600 p-0.5">
-                                        <i class="fa-solid fa-xmark text-xs"></i>
-                                    </button>
-                                </div>
-                                <div class="space-y-2.5 text-xs">
-                                    <div>
-                                        <label class="block text-[10.5px] font-semibold text-slate-500 mb-1">Dari Tanggal</label>
-                                        <input type="date" id="agenda-filter-start" value="${agendaFilterStart}"
-                                            class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-slate-800 font-semibold outline-none focus:ring-2 focus:ring-[#0B6E3D]">
-                                    </div>
-                                    <div>
-                                        <label class="block text-[10.5px] font-semibold text-slate-500 mb-1">Sampai Tanggal</label>
-                                        <input type="date" id="agenda-filter-end" value="${agendaFilterEnd}"
-                                            class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-slate-800 font-semibold outline-none focus:ring-2 focus:ring-[#0B6E3D]">
-                                    </div>
-                                </div>
-                                <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-                                    <button type="button" onclick="clearAgendaDateFilter()"
-                                        class="px-3 py-1.5 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 text-[11px] font-semibold transition">
-                                        Reset
-                                    </button>
-                                    <button type="button" onclick="applyAgendaDateRange()"
-                                        class="px-4 py-1.5 rounded-xl bg-[#0B6E3D] hover:bg-[#08522E] text-white text-[11px] font-bold shadow-xs transition">
-                                        Terapkan
-                                    </button>
-                                </div>
-                            </div>` : ''}
-
-                            ${hasAnyFilter ? `
-                            <button onclick="clearAgendaDateFilter()" class="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white border border-white/25 text-[10px] font-bold transition">
-                                Tampilkan Semua
-                            </button>` : ''}
-                            <button onclick="shiftAgendaMonth(-1)" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 text-white border border-white/25 flex items-center justify-center text-xs transition" title="Bulan Sebelumnya">
-                                <i class="fa-solid fa-chevron-left"></i>
-                            </button>
-                            <button onclick="shiftAgendaMonth(1)" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 text-white border border-white/25 flex items-center justify-center text-xs transition" title="Bulan Berikutnya">
-                                <i class="fa-solid fa-chevron-right"></i>
-                            </button>
+                        <div class="flex items-center gap-1.5">
+                            ${agendaSelectedDate ? `<button type="button" onclick="selectAgendaDate('')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold">Reset</button>` : ''}
+                            <button type="button" onclick="changeAgendaMonth(-1)" class="w-7 h-7 rounded-lg border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-600"><i class="fa-solid fa-chevron-left text-[10px]"></i></button>
+                            <span class="text-xs font-bold text-slate-800 min-w-[110px] text-center">${monthNames[agendaCalMonth]} ${agendaCalYear}</span>
+                            <button type="button" onclick="changeAgendaMonth(1)" class="w-7 h-7 rounded-lg border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-600"><i class="fa-solid fa-chevron-right text-[10px]"></i></button>
                         </div>
                     </div>
-
-                    <div class="p-3 sm:p-5">
-                        ${agendaSelectedDates.length > 0 ? `
-                        <div class="flex flex-wrap items-center gap-1.5 mb-3 pb-2.5 border-b border-slate-100">
-                            <span class="text-[10px] font-bold text-slate-500 mr-1">Tanggal dipilih:</span>
-                            ${agendaSelectedDates.map(dt => `
-                                <button type="button" onclick="selectAgendaDate('${dt}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-semibold hover:bg-emerald-100 transition">
-                                    <span>${formatDateID(dt)}</span>
-                                    <i class="fa-solid fa-xmark text-[9px]"></i>
-                                </button>
-                            `).join('')}
-                        </div>` : ''}
-                        <div class="grid grid-cols-7 gap-1 sm:gap-1.5 mb-1">
-                            ${dayNames.map((dn, idx) => `<div class="text-center text-[9.5px] sm:text-[10px] font-bold uppercase ${idx === 0 ? 'text-red-600' : 'text-slate-400'} py-1">${dn}</div>`).join('')}
-                        </div>
-                        <div class="grid grid-cols-7 gap-1 sm:gap-1.5">
-                            ${calCells}
-                        </div>
-                        <div class="flex flex-wrap items-center gap-3 mt-3 pt-2.5 border-t border-slate-100 text-[10px] text-slate-500">
-                            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-amber-100 border border-amber-300"></span> Terjadwal</span>
-                            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-100 border border-emerald-300"></span> Selesai</span>
-                            <span class="ml-auto text-[10px]">Klik status di tabel untuk ubah <b>Terjadwal / Selesai</b></span>
-                        </div>
+                    <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-500">
+                        ${dayNames.map(dn => `<div class="py-1">${dn}</div>`).join('')}
+                    </div>
+                    <div class="grid grid-cols-7 gap-1">
+                        ${calCells}
                     </div>
                 </div>
 
-                ${renderGenericTable('agenda', tableTitle, [
+                ${renderGenericTable('agenda', agendaSelectedDate ? `Agenda Tanggal ${formatDateID(agendaSelectedDate)}` : `Daftar Agenda & Program K3L (${agendaCalYear})`, [
                     { key: 'tanggal', label: 'Tanggal' },
                     { key: 'kegiatan', label: 'Nama Kegiatan / Program' },
                     { key: 'lokasi', label: 'Lokasi' },
                     { key: 'pic', label: 'PIC / Pelaksana' },
-                    { key: 'status', label: 'Status', customBadge: 'agendaStatus' }
+                    { key: 'status', label: 'STATUS', customBadge: 'agendaStatus' }
                 ], tableRows)}
             `;
         }
@@ -4435,13 +4495,13 @@
             const closedCount = capaRows.filter(c => c.status === 'Closed').length;
 
             container.innerHTML = `
-                <div class="flex flex-nowrap sm:flex-wrap items-center gap-2 sm:gap-2.5 overflow-x-auto">
-                    <span class="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 rounded-full bg-red-50 border border-red-200 text-red-800 text-xs font-semibold whitespace-nowrap shrink-0">
-                        <span class="w-2.5 h-2.5 rounded-full bg-red-600 shrink-0"></span>
+                <div class="flex flex-nowrap sm:flex-wrap items-center gap-1.5 sm:gap-2 overflow-x-auto">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-50 border border-red-200 text-red-800 text-[10px] font-semibold whitespace-nowrap shrink-0">
+                        <span class="w-1.5 h-1.5 rounded-full bg-red-600 shrink-0"></span>
                         <span>Open: <span class="font-bold">${openCount}</span></span>
                     </span>
-                    <span class="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold whitespace-nowrap shrink-0">
-                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0"></span>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-semibold whitespace-nowrap shrink-0">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0"></span>
                         <span>Closed: <span class="font-bold">${closedCount}</span></span>
                     </span>
                 </div>
@@ -4523,13 +4583,13 @@
                         }).join('')}
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
-                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0"></span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-semibold">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0"></span>
                             <span>Terkirim: <span class="font-bold">${terkirimCount}</span></span>
                         </span>
-                        <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
-                            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0"></span>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
                             <span>Pending: <span class="font-bold">${pendingCount}</span></span>
                         </span>
                     </div>
@@ -4938,11 +4998,7 @@
                     <form onsubmit="addMasterDataItem(event, 'titik_penaatan')" class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
                         <input type="text" name="nama" value="${editingItem ? editingItem.nama : ''}" required placeholder="Nama Titik Penaatan" class="px-3 py-2 rounded-xl border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-emerald-600">
                         <input type="text" name="koordinat" value="${editingItem ? (editingItem.koordinat || '') : ''}" required placeholder="Koordinat (Lat, Lng)" class="px-3 py-2 rounded-xl border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-emerald-600">
-                        <select name="jenis" class="px-2.5 py-2 rounded-xl border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-emerald-600">
-                            <option value="Sungai" ${editingItem && editingItem.jenis === 'Sungai' ? 'selected' : ''}>Sungai</option>
-                            <option value="IPAL / LA" ${editingItem && editingItem.jenis === 'IPAL / LA' ? 'selected' : ''}>IPAL / LA</option>
-                            <option value="Udara / Emisi" ${editingItem && editingItem.jenis === 'Udara / Emisi' ? 'selected' : ''}>Udara / Emisi</option>
-                        </select>
+                        <input type="text" name="jenis" value="${editingItem ? (editingItem.jenis || '') : ''}" required placeholder="Jenis (mis: Sungai, IPAL, Udara)" class="px-3 py-2 rounded-xl border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-emerald-600">
                         <div class="flex gap-2">
                             <select name="unit" class="flex-1 px-2.5 py-2 rounded-xl border border-slate-300 bg-white outline-none focus:ring-2 focus:ring-emerald-600">
                                 ${UNITS_LIST.map(u => `<option value="${u}" ${editingItem && editingItem.unit === u ? 'selected' : ''}>${formatUnitShort(u)}</option>`).join('')}
@@ -6200,6 +6256,7 @@
 
         // ==================== INIT ====================
         loadData();
+        renderQuickLoginList();
         checkSession();
         initLocalAutoSave();
         loadFromSupabase();
