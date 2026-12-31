@@ -581,45 +581,31 @@
                         <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
                             <i class="fa-solid fa-id-badge"></i>
                         </span>
-                        <input type="text" id="login-nik" placeholder="Masukkan NIK" 
+                        <input type="text" id="login-nik" placeholder="Masukkan NIK" autocomplete="username"
+                            class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
+                            onkeydown="if(event.key==='Enter') document.getElementById('login-password').focus()">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="login-password" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Password</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                            <i class="fa-solid fa-lock"></i>
+                        </span>
+                        <input type="password" id="login-password" placeholder="Masukkan password" autocomplete="current-password"
                             class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
                             onkeydown="if(event.key==='Enter') handleLogin()">
                     </div>
                     <p id="login-error" class="text-[11px] text-red-600 mt-1.5 hidden flex items-center gap-1">
-                        <i class="fa-solid fa-circle-exclamation"></i> <span>NIK tidak ditemukan dalam sistem.</span>
+                        <i class="fa-solid fa-circle-exclamation"></i> <span id="login-error-text">NIK atau password salah.</span>
                     </p>
                 </div>
 
-                <button type="button" onclick="handleLogin()" class="w-full py-2.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-bold text-sm rounded-xl shadow-md transition flex items-center justify-center gap-2">
+                <button type="button" id="login-submit-btn" onclick="handleLogin()" class="w-full py-2.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-bold text-sm rounded-xl shadow-md transition flex items-center justify-center gap-2 disabled:opacity-60">
                     <i class="fa-solid fa-right-to-bracket"></i>
                     <span>Masuk ke Aplikasi</span>
                 </button>
-
-                <!-- Quick Demo Login Section (Password Protected) -->
-                <div class="pt-4 border-t border-slate-100">
-                    <div class="flex items-center justify-between mb-3">
-                        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Akses Cepat Akun Demo</p>
-                        <button type="button" id="demo-lock-toggle-btn" onclick="toggleDemoAccessLock()" class="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1 transition">
-                            <i class="fa-solid fa-lock text-[10px]"></i> <span>Buka</span>
-                        </button>
-                    </div>
-                    <div id="demo-password-box" class="hidden space-y-2 mb-2">
-                        <div class="flex gap-2">
-                            <input type="password" id="demo-access-password" placeholder="Masukkan password demo"
-                                onkeydown="if(event.key==='Enter') unlockQuickLogin()"
-                                class="flex-1 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 outline-none">
-                            <button type="button" onclick="unlockQuickLogin()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shrink-0">
-                                Buka
-                            </button>
-                        </div>
-                        <p id="demo-password-error" class="text-[11px] text-red-600 hidden flex items-center gap-1">
-                            <i class="fa-solid fa-circle-exclamation"></i> <span>Password salah.</span>
-                        </p>
-                    </div>
-                    <div id="quick-login-list" class="hidden grid grid-cols-1 gap-2 max-h-56 overflow-y-auto pr-1 custom-scrollbar">
-                        <!-- Diisi otomatis dari daftar USERS -->
-                    </div>
-                </div>
             </div>
         </div>
     </div>
@@ -1270,12 +1256,6 @@
         const UNITS_LIST = ['PKS MI - Pulo Jantan', 'Kebun MI - Aek Kuo', 'Kebun BM', 'Kebun HS'];
         const DEFAULT_UNIT = 'PKS MI - Pulo Jantan';
 
-        const DEFAULT_USERS = [
-            { id: 1, nik: '1711209', name: 'Tinto Karadin', jabatan: 'Manager EHS', units: ['ALL'], role: 'Admin', initials: 'TK' },
-            { id: 2, nik: '2208552', name: 'Dwi Azrul Disyamto', jabatan: 'Staf K3L', units: ['PKS MI - Pulo Jantan'], role: 'User', initials: 'DA' },
-            { id: 3, nik: '1212009', name: 'Martin Johansen', jabatan: 'General Manager', units: ['ALL'], role: 'Viewer', initials: 'MJ' }
-        ];
-
         const DEFAULT_LAPORAN_MASTER = {
             judul: [
                 { id: 1, judul: 'Laporan Triwulan P2K3', kategori: 'K3', instansi: 'Disnakertrans Sumut', frekuensi: 'Triwulan / Bulanan' },
@@ -1376,7 +1356,7 @@
             master_data: DEFAULT_MASTER_DATA
         };
 
-        let USERS = JSON.parse(JSON.stringify(DEFAULT_USERS));
+        let USERS = [];
         let appData = JSON.parse(JSON.stringify(DEFAULT_DATA));
         let currentUser = null;
         let currentModule = 'dashboard';
@@ -1476,7 +1456,6 @@
 
         function saveUsers() {
             localStorage.setItem('satria360_users_list', JSON.stringify(USERS));
-            renderQuickLoginList();
             writeToLocalFileHandle();
             saveToSupabase();
         }
@@ -1693,74 +1672,40 @@
         }
 
         function renderQuickLoginList() {
-            const container = document.getElementById('quick-login-list');
-            if (!container) return;
-            if (!Array.isArray(USERS) || USERS.length === 0) {
-                container.innerHTML = `<p class="text-xs text-slate-400 text-center py-2">Belum ada akun terdaftar.</p>`;
-                return;
-            }
-            container.innerHTML = USERS.map(u => {
-                const role = u.role || 'User';
-                const isAdminRole = role === 'Admin';
-                const isUserRole = role === 'User';
-                const hoverClass = isAdminRole
-                    ? 'hover:border-emerald-400 hover:bg-emerald-50/60 group-hover:text-emerald-800'
-                    : isUserRole
-                        ? 'hover:border-blue-400 hover:bg-blue-50/60 group-hover:text-blue-800'
-                        : 'hover:border-amber-400 hover:bg-amber-50/60 group-hover:text-amber-800';
-                const avatarClass = isAdminRole
-                    ? 'bg-emerald-100 text-emerald-700'
-                    : isUserRole
-                        ? 'bg-blue-100 text-blue-700'
-                        : 'bg-amber-100 text-amber-700';
-                const badgeClass = isAdminRole
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : isUserRole
-                        ? 'bg-blue-100 text-blue-800'
-                        : 'bg-amber-100 text-amber-800';
-                const initials = u.initials || generateInitials(u.name);
-                return `
-                    <button onclick="quickLogin('${u.nik}')" class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 ${hoverClass} transition text-left group">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <span class="w-8 h-8 rounded-lg ${avatarClass} flex items-center justify-center font-bold text-xs shrink-0">${initials}</span>
-                            <div class="min-w-0">
-                                <p class="text-xs font-bold text-slate-800 truncate">${u.name}</p>
-                                <p class="text-[11px] text-slate-500 truncate">NIK: ${u.nik}${u.jabatan ? ' • ' + u.jabatan : ''}</p>
-                            </div>
-                        </div>
-                        <span class="px-2 py-0.5 text-[10px] font-bold rounded-full ${badgeClass} shrink-0 ml-2">${role}</span>
-                    </button>
-                `;
-            }).join('');
+            // Dihapus demi keamanan (migrasi ke Supabase Auth)
         }
 
-        function handleLogin() {
-            const input = document.getElementById('login-nik');
+        async function loadUserProfile(userId, fallbackEmail = '') {
+            if (!supabaseClient || !userId) return null;
+            const { data, error } = await supabaseClient
+                .from('profiles')
+                .select('id, nik, name, jabatan, units, role, initials')
+                .eq('id', userId)
+                .maybeSingle();
+
+            if (error) {
+                console.warn('Gagal mengambil profil:', error.message);
+                return null;
+            }
+            if (data) return data;
+            // Fallback jika profil belum diisi di tabel public.profiles
+            const fallbackNik = fallbackEmail.split('@')[0] || 'USER';
+            return {
+                id: userId,
+                nik: fallbackNik,
+                name: fallbackNik,
+                jabatan: '',
+                units: ['ALL'],
+                role: 'Viewer',
+                initials: generateInitials(fallbackNik)
+            };
+        }
+
+        function setLoginError(msg) {
             const err = document.getElementById('login-error');
-            const nik = input ? input.value.trim() : '';
-            const found = USERS.find(u => u.nik === nik);
-            if (!found) {
-                if (err) err.classList.remove('hidden');
-                return;
-            }
-            if (err) err.classList.add('hidden');
-            currentUser = found;
-            currentModule = 'dashboard';
-            localStorage.setItem('satria360_user', JSON.stringify(currentUser));
-            checkSession();
-        }
-
-        function quickLogin(nik) {
-            const input = document.getElementById('login-nik');
-            if (input) input.value = nik;
-            handleLogin();
-        }
-
-        function logout() {
-            currentUser = null;
-            localStorage.removeItem('satria360_user');
-            document.getElementById('login-overlay')?.classList.remove('hidden');
-            document.getElementById('deviceViewport')?.classList.add('hidden');
+            const errText = document.getElementById('login-error-text');
+            if (errText) errText.textContent = msg;
+            if (err) err.classList.remove('hidden');
         }
 
         function updateHeaderProfile() {
@@ -1768,18 +1713,127 @@
             const nameEl = document.getElementById('user-name');
             const roleEl = document.getElementById('user-role-badge');
             const avatarEl = document.getElementById('user-avatar');
-            if (nameEl) nameEl.textContent = currentUser.name || '-';
+
+            if (nameEl) nameEl.textContent = currentUser.name || currentUser.nik || 'Pengguna';
             if (roleEl) roleEl.textContent = currentUser.role || 'User';
-            if (avatarEl) avatarEl.textContent = currentUser.initials || generateInitials(currentUser.name);
+            if (avatarEl) avatarEl.textContent = currentUser.initials || generateInitials(currentUser.name || currentUser.nik);
 
-            const admin = isAdmin();
-            document.getElementById('nav-section-sistem')?.classList.toggle('hidden', !admin);
-            document.getElementById('btn-local-autosave')?.classList.toggle('hidden', !admin);
-            document.getElementById('btn-print-app')?.classList.toggle('hidden', !admin);
-            document.getElementById('toggle-inspector-btn')?.classList.toggle('hidden', !admin);
+            const sysSection = document.getElementById('nav-section-sistem');
+            if (sysSection) sysSection.classList.toggle('hidden', !isAdmin());
+            const autoSaveBtn = document.getElementById('btn-local-autosave');
+            if (autoSaveBtn) autoSaveBtn.classList.toggle('hidden', !isAdmin());
+            const printBtn = document.getElementById('btn-print-app');
+            if (printBtn) printBtn.classList.toggle('hidden', !isAdmin());
+            const inspectorBtn = document.getElementById('toggle-inspector-btn');
+            if (inspectorBtn) inspectorBtn.classList.toggle('hidden', !isAdmin());
 
-            if (typeof syncUnitFilterDropdowns === 'function') {
-                syncUnitFilterDropdowns();
+            syncUnitFilterDropdowns();
+        }
+
+        async function handleLogin() {
+            const nikInput = document.getElementById('login-nik');
+            const pwdInput = document.getElementById('login-password');
+            const err = document.getElementById('login-error');
+            const submitBtn = document.getElementById('login-submit-btn');
+
+            const nik = nikInput ? nikInput.value.trim() : '';
+            const password = pwdInput ? pwdInput.value : '';
+
+            if (!nik || !password) {
+                setLoginError('NIK dan password wajib diisi.');
+                return;
+            }
+            if (!supabaseClient) {
+                setLoginError('Koneksi Supabase belum siap. Periksa internet Anda.');
+                return;
+            }
+
+            if (err) err.classList.add('hidden');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Memverifikasi...</span>';
+            }
+
+            try {
+                const email = nik.includes('@') ? nik : `${nik}@satria360.local`;
+                const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+
+                if (error || !data || !data.user) {
+                    setLoginError('NIK atau password tidak valid.');
+                    return;
+                }
+
+                const profile = await loadUserProfile(data.user.id, data.user.email || email);
+                currentUser = profile;
+                currentModule = 'dashboard';
+                if (pwdInput) pwdInput.value = '';
+
+                document.getElementById('login-overlay')?.classList.add('hidden');
+                document.getElementById('deviceViewport')?.classList.remove('hidden');
+                updateHeaderProfile();
+                updateSidebarCapaBadge();
+                updateNotifications();
+                initLocalAutoSave();
+                await loadFromSupabase();
+                subscribeToSupabaseRealtime();
+                switchTab(currentModule);
+            } catch (e) {
+                setLoginError(`Gagal login: ${e.message || e}`);
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i><span>Masuk ke Aplikasi</span>';
+                }
+            }
+        }
+
+        async function logout() {
+            try {
+                if (supabaseClient) {
+                    await supabaseClient.auth.signOut();
+                }
+            } catch (e) {
+                console.warn('Sign out error:', e);
+            }
+            currentUser = null;
+            localStorage.removeItem('satria360_user');
+            if (supabaseRealtimeChannel && supabaseClient) {
+                supabaseClient.removeChannel(supabaseRealtimeChannel);
+                supabaseRealtimeChannel = null;
+            }
+            if (supabasePollTimer) {
+                clearInterval(supabasePollTimer);
+                supabasePollTimer = null;
+            }
+            document.getElementById('login-overlay')?.classList.remove('hidden');
+            document.getElementById('deviceViewport')?.classList.add('hidden');
+            const pwdInput = document.getElementById('login-password');
+            if (pwdInput) pwdInput.value = '';
+        }
+
+        async function checkSession() {
+            if (!supabaseClient) return;
+            try {
+                const { data, error } = await supabaseClient.auth.getSession();
+                if (error || !data || !data.session || !data.session.user) {
+                    currentUser = null;
+                    document.getElementById('login-overlay')?.classList.remove('hidden');
+                    document.getElementById('deviceViewport')?.classList.add('hidden');
+                    return;
+                }
+                const profile = await loadUserProfile(data.session.user.id, data.session.user.email || '');
+                currentUser = profile;
+                document.getElementById('login-overlay')?.classList.add('hidden');
+                document.getElementById('deviceViewport')?.classList.remove('hidden');
+                updateHeaderProfile();
+                updateSidebarCapaBadge();
+                updateNotifications();
+                initLocalAutoSave();
+                await loadFromSupabase();
+                subscribeToSupabaseRealtime();
+                switchTab(currentModule || 'dashboard');
+            } catch (e) {
+                console.warn('checkSession error:', e);
             }
         }
 
@@ -1820,21 +1874,6 @@
                         <p class="text-[10px] text-slate-500 mt-0.5 truncate">${n.meta}</p>
                     </button>
                 `).join('');
-            }
-        }
-
-        function checkSession() {
-            try {
-                const raw = localStorage.getItem('satria360_user');
-                if (raw && !currentUser) currentUser = JSON.parse(raw);
-            } catch (e) {}
-            if (currentUser) {
-                document.getElementById('login-overlay')?.classList.add('hidden');
-                document.getElementById('deviceViewport')?.classList.remove('hidden');
-                updateHeaderProfile();
-                updateSidebarCapaBadge();
-                updateNotifications();
-                switchTab(currentModule || 'dashboard');
             }
         }
 
@@ -6551,11 +6590,7 @@
 
         // ==================== INIT ====================
         loadData();
-        renderQuickLoginList();
         checkSession();
-        initLocalAutoSave();
-        loadFromSupabase();
-        subscribeToSupabaseRealtime();
         setupMobileAutoSync();
     </script>
 </body>
